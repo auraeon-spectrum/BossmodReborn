@@ -19,8 +19,9 @@ public sealed class M12S2LindwurmConfig : ConfigNode
     [PropertyDisplay("Replication 2: Japanese movement per role", tooltip: "After the Firefall Splash cast starts, AI prefers the spots where players with the same role stood in 70 Japanese kills (boss tether, no tether, both cones, and the shared path through Reenactment and Netherwrath for defamations). Stack roles have no fixed spots in the logs. Hazards and the module's own positions take priority.")]
     public bool Rep2JapanesePaths = true;
 
+    // with the Japanese pre-positions on, the final markers follow Clone Relative (65 of 70 Japanese kills; Static matched none)
     public Replication1Effective GetReplication1()
-        => new(Rep1Strategy);
+        => new(Rep1JapanesePreposition ? Replication1Strategy.CloneRelative : Rep1Strategy);
 
     public enum Replication1Strategy
     {
@@ -90,8 +91,17 @@ public sealed class M12S2LindwurmConfig : ConfigNode
         };
     }
 
+    [PropertyDisplay("Replication 3: Japanese roles per clock spot", tooltip: "Replaces the list above with what players did in 70 Japanese kills (own clone -> clone taken): N stack N1, NE defamation N1, E defamation S2, SE defamation N2, S defamation S1, SW stack S1, W stack S2, NW stack N2.")]
+    public bool Rep3JapaneseRoles = true;
+
+    private static readonly Replication3Role[] _rep3Japanese =
+    [
+        Replication3Role.Stack1, Replication3Role.Defam1, Replication3Role.Defam4, Replication3Role.Defam2,
+        Replication3Role.Defam3, Replication3Role.Stack3, Replication3Role.Stack4, Replication3Role.Stack2
+    ];
+
     public Replication3Effective GetReplication3()
-        => new(Rep3Roles);
+        => new(Rep3JapaneseRoles ? _rep3Japanese : Rep3Roles);
 }
 
 //

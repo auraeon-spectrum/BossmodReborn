@@ -37,12 +37,23 @@ class Replication2Staging(BossModule module)
         }
     }
 
+    // Japanese numbering of the mechanic clones, from 70 kills (player-clone tether instance -> clone held): of the two clones with the
+    // same shape, role 1 takes the one that comes first in this list of clock spots. It explains 201 of 204 pairs; counting clockwise
+    // from relative north (what the other strategies do) explains 104.
+    private static readonly Clockspot[] _ushikoPriority = [Clockspot.S, Clockspot.W, Clockspot.NE, Clockspot.SE, Clockspot.SW, Clockspot.NW, Clockspot.N, Clockspot.E];
+
+    private float CloneSortValue(WDir offset, Angle northAngle)
+    {
+        if (_config.Rep2Strategy == Replication2Strategy.Ushiko)
+            return -Array.IndexOf(_ushikoPriority, Clockspot.GetClosest(offset.ToAngle()));
+        return (offset.ToAngle() - northAngle + 180f.Degrees()).Normalized().Rad;
+    }
+
     protected override Replication2Role DetermineCloneRole(WurmClone w)
     {
         var northAngle = _config.GetReplication2().RelativeNorth.Angle;
         // Clones are numbered clockwise from relative north. In 70 Japanese kills the clone standing exactly on relative north (east)
         // behaves as the LAST of its shape, not the first: the count effectively starts just clockwise of it. Half a degree moves it to the end.
-        var sortOffset = (_config.Rep2Strategy == Replication2Strategy.Ushiko ? 180.5f : 180f).Degrees();
 
         _sortedClones.Clear();
 
@@ -61,11 +72,11 @@ class Replication2Staging(BossModule module)
         {
             var maxIdx = i;
 
-            var maxVal = ((span[i].Actor.Position - center).ToAngle() - northAngle + sortOffset).Normalized().Rad;
+            var maxVal = CloneSortValue(span[i].Actor.Position - center, northAngle);
 
             for (var j = i + 1; j < count; ++j)
             {
-                var val = ((span[j].Actor.Position - center).ToAngle() - northAngle + sortOffset).Normalized().Rad;
+                var val = CloneSortValue(span[j].Actor.Position - center, northAngle);
 
                 if (val > maxVal)
                 {

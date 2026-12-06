@@ -1,18 +1,21 @@
 namespace BossMod.Dawntrail.Savage.M12S2Lindwurm;
 
 // Replication 2 movement per role, from 70 Japanese kills with one Summoner (FF Logs).
-// Every player in those kills was given the role this module would give the clone they held (clones numbered clockwise, the one on
-// relative north = east counted last), and their position was sampled every 2s after the Firefall Splash cast starts.
+// Each player's role was read from the instance number of their own clone's tether (the same instance takes the same mechanic in 67-70
+// of the 70 kills), and their position was sampled every 2s around the Firefall Splash cast start.
 // Rows are (from, to, x, z) in seconds after that cast start; a row exists only where 80% of the 70 players with that role were within
-// 3 units of each other. Stack holders never agreed, so they have no rows and keep the module's own behaviour.
-// These are preferences for AI movement: hazards and the module's own mechanic positions take priority.
+// 3 units of each other. These are preferences for AI movement: hazards and the module's own mechanic positions take priority.
 sealed class Rep2PathsJP(BossModule module) : BossComponent(module)
 {
     private static readonly (float from, float to, float x, float z)[] _tail = [(26f, 40f, 108f, 100f), (42f, 42f, 109f, 93.5f), (44f, 44f, 108.5f, 95f), (46f, 46f, 108f, 104.5f), (48f, 52f, 109f, 107f)];
-    private static readonly (float from, float to, float x, float z)[] _boss = [(0f, 0f, 101.5f, 100f), (4f, 8f, 112f, 100f), (14f, 16f, 108.5f, 104.5f), .. _tail];
+    private static readonly (float from, float to, float x, float z)[] _boss = [(0f, 0f, 102.5f, 100f), (4f, 8f, 112f, 100f), (14f, 16f, 108.5f, 104.5f), .. _tail];
     private static readonly (float from, float to, float x, float z)[] _none = [(8f, 8f, 81.5f, 100f), (14f, 16f, 108f, 95f), .. _tail];
-    private static readonly (float from, float to, float x, float z)[] _cone1 = [(8f, 8f, 118f, 105.5f), (12f, 16f, 110f, 103.5f), (32f, 42f, 117f, 105.5f), (44f, 48f, 118f, 106f)];
-    private static readonly (float from, float to, float x, float z)[] _cone2 = [(6f, 8f, 117.5f, 93.5f), (14f, 14f, 109.5f, 96.5f), (32f, 48f, 117f, 94f)];
+    private static readonly (float from, float to, float x, float z)[] _cone1 = [(6f, 8f, 117.5f, 106f), (12f, 16f, 110f, 103.5f), (26f, 42f, 117f, 105.5f), (44f, 50f, 118f, 106f)];
+    private static readonly (float from, float to, float x, float z)[] _cone2 = [(6f, 8f, 117.5f, 93.5f), (12f, 16f, 110f, 96f), (24f, 26f, 116.5f, 95f), (28f, 42f, 117f, 94f), (44f, 50f, 118f, 93.5f)];
+    private static readonly (float from, float to, float x, float z)[] _stack1 = [(8f, 8f, 119f, 102.5f), (12f, 16f, 109f, 105f), (24f, 40f, 115f, 103f), (42f, 50f, 118.5f, 102.5f)];
+    private static readonly (float from, float to, float x, float z)[] _stack2 = [(6f, 8f, 118.5f, 97f), (12f, 16f, 109f, 95f), (24f, 40f, 115.5f, 97f), (42f, 52f, 118.5f, 97f)];
+    private static readonly (float from, float to, float x, float z)[] _defam1 = [(6f, 8f, 100f, 118.5f), (12f, 16f, 108f, 105.5f), .. _tail];
+    private static readonly (float from, float to, float x, float z)[] _defam2 = [(8f, 8f, 99.5f, 81f), (12f, 16f, 107.5f, 94.5f), .. _tail];
 
     private const float Lead = 3f; // start walking this long before the first sample of a row
 
@@ -51,7 +54,10 @@ sealed class Rep2PathsJP(BossModule module) : BossComponent(module)
             Replication2Role.None => _none,
             Replication2Role.Cone1 => _cone1,
             Replication2Role.Cone2 => _cone2,
-            Replication2Role.Defam1 or Replication2Role.Defam2 => _tail,
+            Replication2Role.Stack1 => _stack1,
+            Replication2Role.Stack2 => _stack2,
+            Replication2Role.Defam1 => _defam1,
+            Replication2Role.Defam2 => _defam2,
             _ => null
         };
         if (rows == null)
