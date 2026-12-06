@@ -1,4 +1,4 @@
-namespace BossMod.Components;
+﻿namespace BossMod.Components;
 
 [ConfigDisplay(Name = "Idle positions (from Japanese logs)", Order = 10)]
 public sealed class IdleSpotsConfig : ConfigNode
@@ -7,11 +7,11 @@ public sealed class IdleSpotsConfig : ConfigNode
     public bool Enabled = true;
 }
 
-// Idle positions between mechanics for the R2 (caster) slot.
+// Idle positions between mechanics for one party slot (R2, the caster slot, unless a table says otherwise; FRU also has a Bard table for R1).
 // Table rows are (action id, occurrence, x, z): when the n-th cast of that action starts, wait at (x, z) until the next cast starts.
 // Row (0, 0, x, z) is the position before the first cast. A cast with no row clears the idle position.
 // Occurrences are counted per action, casts of the same action less than 2s apart count as one (several helpers casting together).
-public class IdleSpots(BossModule module, (uint aid, int occurrence, float x, float z)[] table) : BossComponent(module)
+public class IdleSpots(BossModule module, (uint aid, int occurrence, float x, float z)[] table, PartyRolesConfig.Assignment slotFor = PartyRolesConfig.Assignment.R2) : BossComponent(module)
 {
     private static readonly IdleSpotsConfig _config = Service.Config.Get<IdleSpotsConfig>();
     private static readonly PartyRolesConfig _roles = Service.Config.Get<PartyRolesConfig>();
@@ -52,7 +52,7 @@ public class IdleSpots(BossModule module, (uint aid, int occurrence, float x, fl
 
     public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
     {
-        if (_config.Enabled && _spot != null && assignment == PartyRolesConfig.Assignment.R2)
+        if (_config.Enabled && _spot != null && assignment == slotFor)
         {
             hints.GoalZones.Add(AIHints.GoalProximity(_spot.Value, 30f, 20f));
         }
@@ -60,7 +60,7 @@ public class IdleSpots(BossModule module, (uint aid, int occurrence, float x, fl
 
     public override void DrawArenaForeground(int pcSlot, Actor pc)
     {
-        if (_config.Enabled && _spot != null && _roles[Raid.Members[pcSlot].ContentId] == PartyRolesConfig.Assignment.R2)
+        if (_config.Enabled && _spot != null && _roles[Raid.Members[pcSlot].ContentId] == slotFor)
         {
             Arena.ZoneCircleOutline(_spot.Value, 0.6f, Colors.Safe);
         }
