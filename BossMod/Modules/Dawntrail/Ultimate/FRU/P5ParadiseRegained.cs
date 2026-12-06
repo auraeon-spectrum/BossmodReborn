@@ -2,9 +2,82 @@
 
 sealed class P5ParadiseRegainedTowers(BossModule module) : Components.GenericTowers(module, (uint)AID.WingsDarkAndLightExplosion)
 {
+    private readonly FRUConfig _config = Service.Config.Get<FRUConfig>();
+    private WDir _relSouth; // direction of the first tower
+    private bool? _darkFirst;
+    private int _cleaves;
+
+    // The stock module moves only the tanks here. Japanese parties (27 kills, both Paradise Regained casts, angles counted from the first tower):
+    //   healers   stand in the first tower, then walk round to the far side behind the ranged tower
+    //   ranged    wait a quarter turn from the first tower on the side the first wing does not hit (clockwise if the dark wing is first, counterclockwise if
+    //             the light wing is first), and step into the tower one third of a turn round on that side once the first cleave has gone off (106 of 132 soaks)
+    //   melee     wait with the ranged, then cross behind the boss to the tower on the other side
+    // Times: ranged at the waiting spot from 3 s before the first cleave, in their tower 2 to 4 s after it, whether it is the second or the third tower.
     public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
     {
-        // TODO: implement hints for non-tanks here...
+        if (!_config.JapaneseOverrides || _relSouth == default)
+        {
+            return;
+        }
+        var south = Angle.FromDirection(_relSouth);
+        var side = _darkFirst == true ? 1f : -1f; // +1: positions are clockwise of the first tower (BMR angles decrease clockwise)
+        WPos? spot = null;
+        switch (assignment)
+        {
+            case PartyRolesConfig.Assignment.H1:
+            case PartyRolesConfig.Assignment.H2:
+                if (NumCasts == 0)
+                {
+                    spot = Arena.Center + 7f * south.ToDirection();
+                }
+                else if (_darkFirst != null)
+                {
+                    spot = Arena.Center + 10f * (south - side * 145f.Degrees()).ToDirection();
+                }
+                break;
+            case PartyRolesConfig.Assignment.R1:
+            case PartyRolesConfig.Assignment.R2:
+                if (_darkFirst != null)
+                {
+                    spot = _cleaves == 0 ? Arena.Center + 7.5f * (south - side * 90f.Degrees()).ToDirection() : Arena.Center + 7f * (south - side * 120f.Degrees()).ToDirection();
+                }
+                break;
+            case PartyRolesConfig.Assignment.M1:
+            case PartyRolesConfig.Assignment.M2:
+                if (_darkFirst != null)
+                {
+                    spot = _cleaves == 0 ? Arena.Center + 7f * (south - side * 90f.Degrees()).ToDirection() : Arena.Center + 7f * (south + side * 135f.Degrees()).ToDirection();
+                }
+                break;
+        }
+        if (spot != null)
+        {
+            hints.AddForbiddenZone(new SDInvertedCircle(spot.Value, 1.5f));
+        }
+    }
+
+    public override void DrawArenaForeground(int pcSlot, Actor pc)
+    {
+        base.DrawArenaForeground(pcSlot, pc);
+        if (!_config.JapaneseOverrides || _relSouth == default || _darkFirst == null)
+        {
+            return;
+        }
+        var assignment = Service.Config.Get<PartyRolesConfig>()[Raid.Members[pcSlot].ContentId];
+        var south = Angle.FromDirection(_relSouth);
+        var side = _darkFirst == true ? 1f : -1f;
+        if (assignment is PartyRolesConfig.Assignment.R1 or PartyRolesConfig.Assignment.R2)
+        {
+            Arena.ZoneCircleOutline(_cleaves == 0 ? Arena.Center + 7.5f * (south - side * 90f.Degrees()).ToDirection() : Arena.Center + 7f * (south - side * 120f.Degrees()).ToDirection(), 1f, Colors.Safe);
+        }
+    }
+
+    public override void OnCastStarted(Actor caster, ActorCastInfo spell)
+    {
+        if (spell.Action.ID is (uint)AID.WingsDarkAndLightDL or (uint)AID.WingsDarkAndLightLD)
+        {
+            _darkFirst = spell.Action.ID == (uint)AID.WingsDarkAndLightDL;
+        }
     }
 
     public override void OnMapEffect(byte index, uint state)
@@ -18,12 +91,20 @@ sealed class P5ParadiseRegainedTowers(BossModule module) : Components.GenericTow
                 _ => default
             };
             var forbidden = Raid.WithSlot(true, true, true).WhereActor(p => p.Role == Role.Tank).Mask(); // TODO: assignments
+            if (_relSouth == default)
+            {
+                _relSouth = dir.ToDirection();
+            }
             Towers.Add(new(Arena.Center + 7f * dir.ToDirection(), 3f, 2, 2, forbidden, WorldState.FutureTime(9.5d)));
         }
     }
 
     public override void OnEventCast(Actor caster, ActorCastEvent spell)
     {
+        if (spell.Action.ID is (uint)AID.WingsDarkAndLightCleaveLight or (uint)AID.WingsDarkAndLightCleaveDark)
+        {
+            ++_cleaves;
+        }
         if (spell.Action.ID == WatchedAction)
         {
             ++NumCasts;

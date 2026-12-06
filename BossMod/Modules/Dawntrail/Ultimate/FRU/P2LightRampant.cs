@@ -79,6 +79,38 @@ sealed class P2BrightHunger1(BossModule module) : Components.GenericTowers(modul
         }
     }
 
+    // Japanese parties: number the six tethered players clockwise around the starting ring, beginning with H1 (H1 H2 MT ST stand on the north side
+    // west to east and D1 D2 D3 D4 on the south side west to east, so clockwise is H1 H2 MT ST D4 D3 D2 D1), and take the towers NW, S, NE, SW, N, SE
+    // in that order. This matched 144 of 144 tower soaks in 24 kills; the stock order matched 36.
+    // The result is indexed like the tower list (NW, N, NE, SE, S, SW); null if roles are not set up or there are not exactly six tethered players.
+    private (int slot, int prio)[]? JapaneseTowerOrder()
+    {
+        var roles = Service.Config.Get<PartyRolesConfig>().AssignmentsPerSlot(Raid);
+        if (roles.Length != 8)
+        {
+            return null;
+        }
+        ReadOnlySpan<PartyRolesConfig.Assignment> clockwise = [PartyRolesConfig.Assignment.H1, PartyRolesConfig.Assignment.H2, PartyRolesConfig.Assignment.MT, PartyRolesConfig.Assignment.OT, PartyRolesConfig.Assignment.R2, PartyRolesConfig.Assignment.R1, PartyRolesConfig.Assignment.M2, PartyRolesConfig.Assignment.M1];
+        ReadOnlySpan<int> towerOfOrder = [0, 4, 2, 5, 1, 3];
+        var res = new (int slot, int prio)[6];
+        var n = 0;
+        for (var i = 0; i < clockwise.Length; ++i)
+        {
+            var slot = Array.IndexOf(roles, clockwise[i]);
+            if (slot < 0 || _forbidden[slot])
+            {
+                continue;
+            }
+            if (n == 6)
+            {
+                return null;
+            }
+            res[towerOfOrder[n]] = (slot, n);
+            ++n;
+        }
+        return n == 6 ? res : null;
+    }
+
     private void RebuildTowers()
     {
         List<(int slot, int prio)> conga = [];
@@ -111,6 +143,11 @@ sealed class P2BrightHunger1(BossModule module) : Components.GenericTowers(modul
         {
             // bad assignments, assume there are none set
             conga.Clear();
+        }
+        if (_config.JapaneseOverrides && JapaneseTowerOrder() is { } japanese)
+        {
+            conga.Clear();
+            conga.AddRange(japanese);
         }
 
         Towers.Clear();
@@ -266,6 +303,7 @@ sealed class P2LightRampantAITowers(BossModule module) : BossComponent(module)
 {
     private readonly P2LuminousHammer? _puddles = module.FindComponent<P2LuminousHammer>();
     private readonly P2BrightHunger1? _towers = module.FindComponent<P2BrightHunger1>();
+    private readonly FRUConfig _config = Service.Config.Get<FRUConfig>();
 
     private const float BaitOffset = 8;
 
@@ -301,6 +339,17 @@ sealed class P2LightRampantAITowers(BossModule module) : BossComponent(module)
                 }
 
                 var preposSpot = Arena.Center + new WDir(default, north ? -BaitOffset : BaitOffset);
+                if (_config.JapaneseOverrides)
+                {
+                    // Japanese parties drop the first puddle just north-east or south-west of the centre and the second one further out the same way,
+                    // then turn clockwise. A tank/healer paired with a DPS takes north-east and the DPS south-west (13 of 13 mixed pairs);
+                    // two players of the same kind are not consistent in the logs, so they keep the rule above.
+                    if (actor.Class.IsSupport() != partner.Class.IsSupport())
+                    {
+                        north = actor.Class.IsSupport();
+                    }
+                    preposSpot = Arena.Center + 5f * (north ? new WDir(0.7071f, -0.7071f) : new WDir(-0.7071f, 0.7071f));
+                }
                 hints.AddForbiddenZone(new SDInvertedCircle(preposSpot, 1), bait.Activation);
             }
             else
@@ -309,7 +358,7 @@ sealed class P2LightRampantAITowers(BossModule module) : BossComponent(module)
                 // note that this is only really relevant for second and third puddles - after that towers resolve and we use different component
                 //var nextSpot = Arena.Center + BaitOffset * _puddles.PrevBaitOffset[slot].Normalized().Rotate(-45.Degrees());
                 //hints.AddForbiddenZone(new SDInvertedCircle(nextSpot, 3));
-                hints.AddForbiddenZone(new SDInvertedDonutSector(Arena.Center, BaitOffset - 1f, BaitOffset + 2f, Angle.FromDirection(_puddles.PrevBaitOffset[slot]) - 45f.Degrees(), 30f.Degrees()), DateTime.MaxValue);
+                hints.AddForbiddenZone(new SDInvertedDonutSector(Arena.Center, BaitOffset - 1f, BaitOffset + 2f, Angle.FromDirection(_puddles.PrevBaitOffset[slot]) - (_config.JapaneseOverrides && _puddles.BaitsPerPlayer[slot] == 1 ? 0f : 45f).Degrees(), 30f.Degrees()), DateTime.MaxValue);
             }
         }
         else

@@ -19,6 +19,37 @@ sealed class P3UltimateRelativity(BossModule module) : Components.CastCounter(mo
     private readonly FRUConfig _config = Service.Config.Get<FRUConfig>();
     private WDir _relNorth;
     private int _numYellowTethers;
+    private (ulong, ulong, ulong, ulong) _signs;
+
+    // Japanese parties split the two pairs with marker macros that are pressed after the debuffs appear, so look again whenever the markers change
+    public override void Update()
+    {
+        if (_config.JapaneseOverrides && _numYellowTethers >= 3 && NumCasts == 0)
+        {
+            var signs = (WorldState.Waymarks[Sign.Attack1], WorldState.Waymarks[Sign.Attack2], WorldState.Waymarks[Sign.Bind1], WorldState.Waymarks[Sign.Bind2]);
+            if (signs != _signs)
+            {
+                _signs = signs;
+                InitAssignments();
+            }
+        }
+    }
+
+    // if the two players of a pair hold these two markers, the one with the higher number takes the east spot
+    private void FlexFromSigns(ref (int slot, int prio) flex, Sign west, Sign east, bool support)
+    {
+        var w = Raid.FindSlot(WorldState.Waymarks[west]);
+        var e = Raid.FindSlot(WorldState.Waymarks[east]);
+        if (w < 0 || e < 0 || w == e)
+        {
+            return;
+        }
+        var order = support ? 3 : 1;
+        if (States[w].FireOrder == order && States[e].FireOrder == order && Raid[w]?.Class.IsSupport() == support && Raid[e]?.Class.IsSupport() == support)
+        {
+            flex = (e, int.MaxValue);
+        }
+    }
     private DateTime _nextImminent = module.WorldState.FutureTime(21.9f - 2.5f); // approx 2.5s before next step resolves
 
     public const float RangeHintOut = 12f; // explosion radius is 8
@@ -230,6 +261,16 @@ sealed class P3UltimateRelativity(BossModule module) : Components.CastCounter(mo
                 flex = (slot, group);
         }
 
+        // Japanese parties (24 kills, seen with the long-fire DPS at the top): the middle-fire tank/healer stands west and the middle-fire DPS east in 17 kills,
+        // the stock layout (the mirror image) in 6. The two short-fire DPS and the two long-fire tanks/healers are split by marker macro in party finder
+        // (/mk attack and /mk bind, lower number west) and by priority otherwise (MT > ST > H1 > H2 and D1 > D2 > D3 > D4, earlier west).
+        var japanese = _config.JapaneseOverrides;
+        if (japanese)
+        {
+            FlexFromSigns(ref eastFlex[1], Sign.Attack1, Sign.Attack2, false);
+            FlexFromSigns(ref eastFlex[0], Sign.Bind1, Sign.Bind2, true);
+        }
+
         // calculate positions
         var northDir = Angle.FromDirection(_relNorth);
         for (var i = 0; i < States.Length; ++i)
@@ -243,6 +284,10 @@ sealed class P3UltimateRelativity(BossModule module) : Components.CastCounter(mo
             var eastSlot = eastFlex[isSupport ? 0 : 1].slot;
             bool? preferEast = eastSlot >= 0 ? eastSlot == i : null;
             var dir = player.Class.IsSupport() ? SupportDir(state.FireOrder, preferEast) : DDDir(state.FireOrder, preferEast);
+            if (japanese && dir != null)
+            {
+                dir = -dir.Value; // mirror image: east and west swap, the north-south spots stay
+            }
             //if (dir != null)
             //    state.AssignedDir = (northDir + dir.Value).ToDirection();
             // Fixing support fire 10 assignment not drawing - Topas 2026/05/03

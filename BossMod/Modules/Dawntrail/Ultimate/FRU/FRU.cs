@@ -22,6 +22,7 @@ public sealed class FRU : BossModule
     }
 
     public static readonly ArenaBoundsSquare PathfindHugBorderBounds = new(20f); // this is a hack to allow precise positioning near border by some mechanics, TODO reconsider
+    public int P4AkhMornCount; // how many phase 4 Akh Morns have started in this pull (the solo tank alternates)
 
     public override bool ShouldPrioritizeAllEnemies => true;
 

@@ -236,8 +236,8 @@ sealed class P2DiamondDustSafespots(BossModule module) : BossComponent(module)
         if (_out == null || _supportsBaitCones == null || _conesAtCardinals == null)
             return;
         var supportsAtCardinals = _supportsBaitCones == _conesAtCardinals;
-        var offsetTH = supportsAtCardinals ? default : _config.P2DiamondDustSupportsCCW ? 45f.Degrees() : -45f.Degrees();
-        var offsetDD = !supportsAtCardinals ? default : _config.P2DiamondDustDDCCW ? 45f.Degrees() : -45f.Degrees();
+        var offsetTH = supportsAtCardinals ? default : _config.EffectiveDiamondDustSupportsCCW() ? 45f.Degrees() : -45f.Degrees();
+        var offsetDD = !supportsAtCardinals ? default : _config.EffectiveDiamondDustDDCCW() ? 45f.Degrees() : -45f.Degrees();
         foreach (var (slot, group) in _config.P2DiamondDustCardinals.Resolve(Raid))
         {
             var support = group < 4;
@@ -282,7 +282,10 @@ sealed class P2HeavenlyStrike(BossModule module) : Components.GenericKnockback(m
         if (icicle?.AOEs.Count > 0)
         {
             var safeDir = (icicle.AOEs.Ref(0).Origin - module.Center).Normalized();
-            if (safeDir.X > 0.5f || safeDir.Z > 0.8f)
+            // G1 (MT group) takes whichever of the two safe icicles lies in its half of the arena
+            // stock: N, NW, W, SW. Japanese parties: W, NW, N, NE and the ST group SW, S, SE, E (192 knockbacks in 24 kills, never the other way on the NE-SW axis)
+            var flip = Service.Config.Get<FRUConfig>().JapaneseOverrides ? safeDir.Z > 0.5f || safeDir.X > 0.8f : safeDir.X > 0.5f || safeDir.Z > 0.8f;
+            if (flip)
                 safeDir = -safeDir; // G1
             foreach (var (slot, group) in Service.Config.Get<FRUConfig>().P2DiamondDustKnockbacks.Resolve(module.Raid))
                 res[slot] = group == 1 ? -safeDir : safeDir;

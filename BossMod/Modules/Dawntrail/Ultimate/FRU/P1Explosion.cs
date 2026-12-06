@@ -15,7 +15,7 @@ sealed class P1Explosion(BossModule module) : Components.GenericTowers(module)
 
     public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
     {
-        var role = _config.P1ExplosionsAssignment[assignment];
+        var role = _config.EffectiveP1Explosions()[assignment];
         if (role < 0 || TowerDir == default)
             return;
 
@@ -136,7 +136,7 @@ sealed class P1Explosion(BossModule module) : Components.GenericTowers(module)
         TowerDir = new(towerDirX, TowerDir.Z);
 
         Span<int> slotByGroup = [-1, -1, -1, -1, -1, -1, -1, -1];
-        foreach (var (slot, group) in _config.P1ExplosionsAssignment.Resolve(Raid))
+        foreach (var (slot, group) in _config.EffectiveP1Explosions().Resolve(Raid))
             slotByGroup[group] = slot;
         if (slotByGroup.Contains(-1))
             return;

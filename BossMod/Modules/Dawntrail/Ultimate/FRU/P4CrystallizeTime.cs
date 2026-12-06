@@ -92,7 +92,7 @@ sealed class P4CrystallizeTime(BossModule module) : BossComponent(module)
             }
         }
         Span<(int slot, int prio)> prios = [(-1, -1), (-1, -1), (-1, -1), (-1, -1), (-1, -1), (-1, -1), (-1, -1)];
-        foreach (var (slot, group) in Service.Config.Get<FRUConfig>().P4CrystallizeTimeAssignments.Resolve(Raid))
+        foreach (var (slot, group) in Service.Config.Get<FRUConfig>().EffectiveP4CrystallizeTime().Resolve(Raid))
             assign(slot, group, ref prios[(int)PlayerMechanics[slot]]);
     }
 }

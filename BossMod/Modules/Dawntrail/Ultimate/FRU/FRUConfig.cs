@@ -3,7 +3,7 @@
 [ConfigDisplay(Order = 0x200, Parent = typeof(DawntrailConfig))]
 public sealed class FRUConfig() : ConfigNode()
 {
-    [PropertyDisplay("Japanese party finder overrides (from Summoner and Bard logs)", tooltip: "Replaces the settings below only where 24 Japanese kills (12 with one Summoner, 12 with one Bard) differ from the defaults. P2 intermission clock spots: MT N, OT S, M1 W, M2 E, H1 SW, H2 NE, R1 NW, R2 SE. P2 Banish after Light Rampant: supports move counter-clockwise to their DPS. P1 Fall of Faith: the two groups split west/east (24 of 27 kills) instead of north/south. P3 Apocalypse first Dark Water: supports stack north-north-west and DPS south-south-east (27 kills) instead of west/east. Everything else checked (Cyclonic Break, Utopian Sky start, Banish spread spots, Polarizing Strikes side and bait turn, Akh Morn light parties for R1/R2) already matched the defaults.")]
+    [PropertyDisplay("Japanese party finder overrides (from Summoner and Bard logs)", tooltip: "Replaces the settings below only where 24 Japanese kills (12 with one Summoner, 12 with one Bard) differ from the defaults. P2 intermission clock spots: MT N, OT S, M1 W, M2 E, H1 SW, H2 NE, R1 NW, R2 SE. P2 Banish after Light Rampant: supports move counter-clockwise to their DPS. P1 Fall of Faith: the two groups split west/east (24 of 27 kills) instead of north/south. P3 Apocalypse first Dark Water: supports stack north-north-west and DPS south-south-east (27 kills) instead of west/east. Second pass (27 kills and the Mana guide): P1 towers H1 north, H2 middle, D4 south. P2 Diamond Dust turn direction (tanks/healers clockwise, DPS counterclockwise) and knockback groups (MT group takes the safe icicle from west round to north-east, ST group from south-west round to east). P2 Light Rampant towers counted clockwise from H1 (NW, S, NE, SW, N, SE) and puddles started north-east by tanks/healers, south-west by DPS. P3 Ultimate Relativity: tank/healer middle fire west and DPS middle fire east; pairs split by marker (attack1/bind1 west, attack2/bind2 east) or by priority. P4 Darklit Dragonsong: tower sides by line-up, untethered healer NW, tank NE, DPS SW/SE. P4 Crystallize Time order H1 MT ST D1 D2 D3 D4 H2. P5 Paradise Regained: healers first tower, ranged the tower on the safe side, melee the other one. Everything else checked already matched the defaults.")]
     public bool JapaneseOverrides = true;
 
     // intermission clock spot (0 = N, clockwise) seen in Japanese kills; which healer and which melee takes which of their two spots follows the usual MT group west / OT group east split
@@ -19,6 +19,18 @@ public sealed class FRUConfig() : ConfigNode()
         PartyRolesConfig.Assignment.R2 => 3,
         _ => -1
     };
+
+    // Values Japanese parties use (ffxiv.tuufless.com/mana/fru, each checked against 27 Japanese kills). They replace the stored settings while the override is on,
+    // so a reset or a fresh install cannot bring back a default that differs.
+    private static readonly GroupAssignmentUnique _jpExplosions = new() { Assignments = [0, 1, 2, 3, 5, 6, 7, 4] }; // H1 north, H2 middle, D4 south; D1 > D2 > D3 fill from the north
+    private static readonly GroupAssignmentUnique _jpCrystallizeTime = new() { Assignments = [1, 2, 0, 7, 3, 4, 5, 6] }; // west to east: H1 MT ST D1 D2 D3 D4 H2 (claw sides 48/48)
+    private static readonly GroupAssignmentUnique _jpDarklit = new() { Assignments = [2, 3, 0, 1, 4, 5, 6, 7] }; // H1 H2 MT ST / D1 D2 D3 D4
+    public GroupAssignmentUnique EffectiveP1Explosions() => JapaneseOverrides ? _jpExplosions : P1ExplosionsAssignment;
+    public GroupAssignmentUnique EffectiveP4CrystallizeTime() => JapaneseOverrides ? _jpCrystallizeTime : P4CrystallizeTimeAssignments;
+    public GroupAssignmentUnique EffectiveP4Darklit() => JapaneseOverrides ? _jpDarklit : P4DarklitDragonsongAssignments;
+    // Diamond Dust: whoever has to stand between the icicles turns 45 degrees, tanks/healers clockwise and DPS counterclockwise (every role, 27 kills)
+    public bool EffectiveDiamondDustSupportsCCW() => !JapaneseOverrides && P2DiamondDustSupportsCCW;
+    public bool EffectiveDiamondDustDDCCW() => JapaneseOverrides || P2DiamondDustDDCCW;
 
     // TODO: fixed tethers option
     [PropertyDisplay("P1 Bound of Faith (light party tethers): group assignments & flex priority (lower number flexes)")]

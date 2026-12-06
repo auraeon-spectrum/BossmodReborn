@@ -45,7 +45,9 @@ sealed class P4DarklitDragonsong(BossModule module) : BossComponent(module)
     {
         Span<int> ccwOrderSlots = [-1, -1, -1, -1, -1, -1, -1, -1];
         int[] playerPrios = [-1, -1, -1, -1, -1, -1, -1, -1];
-        foreach (var (slot, group) in Service.Config.Get<FRUConfig>().P4DarklitDragonsongAssignments.Resolve(Raid))
+        var config = Service.Config.Get<FRUConfig>();
+        var japanese = config.JapaneseOverrides;
+        foreach (var (slot, group) in config.EffectiveP4Darklit().Resolve(Raid))
         {
             ccwOrderSlots[group] = slot;
             playerPrios[slot] = group;
@@ -76,8 +78,15 @@ sealed class P4DarklitDragonsong(BossModule module) : BossComponent(module)
         }
 
         // E/W assignments for tower soakers
-        AssignE.Set(SelectEastTowerSoaker(TowerSoakers & AssignS, playerPrios));
-        AssignE.Set(SelectEastTowerSoaker(TowerSoakers & ~AssignS, playerPrios));
+        if (japanese)
+        {
+            AssignEastJapanese(anchorSlot, playerPrios);
+        }
+        else
+        {
+            AssignE.Set(SelectEastTowerSoaker(TowerSoakers & AssignS, playerPrios));
+            AssignE.Set(SelectEastTowerSoaker(TowerSoakers & ~AssignS, playerPrios));
+        }
 
         // assignments for baiters in prio order
         var numAssigned = 0;
@@ -86,8 +95,10 @@ sealed class P4DarklitDragonsong(BossModule module) : BossComponent(module)
             if (!TowerSoakers[slot])
             {
                 // first and last go N, last two go E
-                AssignS[slot] = numAssigned is 1 or 2;
-                AssignE[slot] = numAssigned >= 2;
+                // Japanese parties (untethered are always a healer, a tank and two DPS): healer NW, tank NE, DPS SW and SE in line-up order
+                //   tanks NE 23/24, R2 SE 12/13, M1 west 15/15; anyone seen on the other row had swapped with the player on their side for the water stacks
+                AssignS[slot] = japanese ? numAssigned >= 2 : numAssigned is 1 or 2;
+                AssignE[slot] = japanese ? (numAssigned & 1) != 0 : numAssigned >= 2;
                 ++numAssigned;
             }
         }
@@ -102,6 +113,40 @@ sealed class P4DarklitDragonsong(BossModule module) : BossComponent(module)
                 ReportError("Some error with swap logic, investigate");
             AssignS ^= flexMask;
         }
+    }
+
+    // Japanese line-up, west to east: H1 H2 MT ST on the north side, D1 D2 D3 D4 on the south side (41 of 41 tower soaks in 24 kills; the stock rule matched 30)
+    private void AssignEastJapanese(int anchorSlot, ReadOnlySpan<int> prios)
+    {
+        var north = TowerSoakers & ~AssignS;
+        var south = TowerSoakers & AssignS;
+        var northDps = -1;
+        foreach (var i in north.SetBits())
+        {
+            if (i != anchorSlot)
+            {
+                AssignE.Set(i); // the healer keeps the west side of the north tower, whoever joins takes the east side
+            }
+            if (prios[i] >= 4)
+            {
+                northDps = i;
+            }
+        }
+        if (south.NumSetBits() != 2)
+        {
+            return;
+        }
+        var s1 = south.LowestSetBit();
+        var s2 = south.HighestSetBit();
+        if (prios[s1] >= 4 && prios[s2] >= 4)
+        {
+            AssignE.Set(prios[s1] > prios[s2] ? s1 : s2); // two DPS keep their order
+            return;
+        }
+        // tank and DPS: the tank takes over the place in the DPS row of the DPS who went north
+        var tank = prios[s1] < 4 ? s1 : s2;
+        var dps = prios[s1] < 4 ? s2 : s1;
+        AssignE.Set(northDps >= 0 && prios[northDps] > prios[dps] ? tank : dps);
     }
 
     private int SelectEastTowerSoaker(BitMask soakers, ReadOnlySpan<int> prios)
