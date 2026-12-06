@@ -11,6 +11,8 @@ sealed class P3TemporalStasis(BossModule module) : Components.GenericBaitAway(mo
     private readonly AOEShapeCone _shapeCC = new(30f, 45f.Degrees()); // TODO: verify angle
 
     private readonly List<Actor> _sorted = [];
+    private readonly TEAConfig _config = Service.Config.Get<TEAConfig>();
+    private bool _debuffsSeen;
 
     private void AddClosest(Actor source, int count, AOEShape shape)
     {
@@ -42,6 +44,16 @@ sealed class P3TemporalStasis(BossModule module) : Components.GenericBaitAway(mo
                 if (FindPartner(slot) is var partner2 && partner2 != null && (partner2.Position - actor.Position).LengthSq() < 900f)
                     hints.Add("Stay farther from partner!");
                 break;
+        }
+    }
+
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        base.AddAIHints(slot, actor, assignment, hints);
+        // the stock module only draws the spot; with the Japanese positions on, walk there until the freeze
+        if (_config.JapaneseOverrides && !Frozen && _debuffsSeen && BJ() != null && CC() != null)
+        {
+            hints.AddForbiddenZone(new SDInvertedCircle(SafeSpot(slot, actor), 1f));
         }
     }
 
@@ -109,6 +121,21 @@ sealed class P3TemporalStasis(BossModule module) : Components.GenericBaitAway(mo
         // - 'avoid' staying E/W, closer to BJ
         // BJ/CC are located at center +/- (6, 0)
         var bjLeft = BJ()?.PosRot.X < Arena.Center.X;
+        if (_config.JapaneseOverrides)
+        {
+            // 12 Mana Summoner kills: lightning at the wall on Brute Justice's side (20/24); far tether tanks/healers west and DPS east (11/12), 18 out on Brute Justice's side and 12 on Cruise Chaser's
+            // so that player is Cruise Chaser's third bait (15/18); close tether at Cruise Chaser and no debuff at Brute Justice (8/12), tanks/healers north and DPS south
+            var bjX = bjLeft ? -1f : 1f;
+            var support = actor.Class.IsSupport();
+            var farX = support ? -1f : 1f;
+            return Arena.Center + _playerMechanics[slot] switch
+            {
+                Mechanic.AvoidDamage => new WDir(bjX * 18f, default),
+                Mechanic.StayClose => new WDir(-bjX * 6f, support ? -2f : 2f),
+                Mechanic.StayFar => new WDir(farX * (farX == bjX ? 18f : 12f), default),
+                _ => new WDir(bjX * 6f, support ? -2f : 2f)
+            };
+        }
         return Arena.Center + _playerMechanics[slot] switch
         {
             Mechanic.AvoidDamage => new WDir(bjLeft ? -20f : +20f, default),
@@ -122,7 +149,10 @@ sealed class P3TemporalStasis(BossModule module) : Components.GenericBaitAway(mo
     {
         var slot = Raid.FindSlot(actor.InstanceID);
         if (slot >= 0)
+        {
+            _debuffsSeen = true;
             _playerMechanics[slot] = mechanic;
+        }
     }
 
     private Actor? BJ() => ((TEA)Module).BruteJustice();

@@ -34,6 +34,9 @@ public sealed class GroupAssignmentFourUnique : GroupAssignment
 [ConfigDisplay(Order = 0x200, Parent = typeof(ShadowbringersConfig))]
 public sealed class TEAConfig() : ConfigNode()
 {
+    [PropertyDisplay("Japanese party finder positions (Temporal Stasis so far)", tooltip: "Taken from 12 Mana data center Summoner kills. Temporal Stasis: lightning on Brute Justice's side at the wall; far tether with tanks and healers west and DPS east; close tether at Cruise Chaser, no debuff at Brute Justice, tanks and healers north of the boss and DPS south. With this on, the AI also walks to the spot before the freeze; the stock module only draws it.")]
+    public bool JapaneseOverrides = true;
+
     [PropertyDisplay("P1: Doll assignments (middle tornado = relative south)")]
     [GroupDetails(["NW", "NE", "SE", "SW", "Ignore"])]
     [GroupPreset("NA standard", [4, 4, 4, 4, 3, 2, 1, 0])]
