@@ -10,6 +10,26 @@ static class EarthGame8
     public static readonly Ex3QueenEternalConfig Config = Service.Config.Get<Ex3QueenEternalConfig>();
     public static readonly PartyRolesConfig Roles = Service.Config.Get<PartyRolesConfig>();
 
+    public static readonly WPos PadWest = new(92f, 94f);
+    public static readonly WPos PadEast = new(108f, 94f);
+
+    // A spot off the platforms can only be reached while hovering, and the hover buff is picked up in the middle of a platform
+    // (seen in a recorded pull: every gain was within about 2.5 of a platform centre; it is lost on coming back over a platform).
+    // So a grounded player is sent through the pad of the platform they are standing on first.
+    public static WPos ViaHoverPad(BossModule module, int slot, Actor actor, WPos spot)
+    {
+        if (VirtualShiftEarth.OnPlatform(spot))
+        {
+            return spot;
+        }
+        var shift = module.FindComponent<VirtualShiftEarth>();
+        if (shift == null || shift.Flying[slot])
+        {
+            return spot;
+        }
+        return actor.Position.X < 100f ? PadWest : PadEast;
+    }
+
     // -1 west, +1 east, 0 unknown
     public static int Side(PartyRolesConfig.Assignment a) => a switch
     {
@@ -156,7 +176,7 @@ sealed class GravitationalEmpireGame8(BossModule module) : BossComponent(module)
 
     public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
     {
-        var spot = Spot(slot, assignment);
+        var spot = Spot(slot, actor, assignment);
         if (spot != null)
         {
             hints.AddForbiddenZone(new SDInvertedCircle(spot.Value, 1.5f), _resolveAt);
@@ -165,14 +185,20 @@ sealed class GravitationalEmpireGame8(BossModule module) : BossComponent(module)
 
     public override void DrawArenaForeground(int pcSlot, Actor pc)
     {
-        var spot = Spot(pcSlot, EarthGame8.Roles[Raid.Members[pcSlot].ContentId]);
+        var spot = Spot(pcSlot, pc, EarthGame8.Roles[Raid.Members[pcSlot].ContentId]);
         if (spot != null)
         {
             Arena.ZoneCircleOutline(spot.Value, 1.5f, Colors.Safe);
         }
     }
 
-    private WPos? Spot(int slot, PartyRolesConfig.Assignment assignment)
+    private WPos? Spot(int slot, Actor actor, PartyRolesConfig.Assignment assignment)
+    {
+        var spot = RawSpot(slot, assignment);
+        return spot == null ? null : EarthGame8.ViaHoverPad(Module, slot, actor, spot.Value);
+    }
+
+    private WPos? RawSpot(int slot, PartyRolesConfig.Assignment assignment)
     {
         if (!EarthGame8.Config.GravitationalEmpireGame8)
         {

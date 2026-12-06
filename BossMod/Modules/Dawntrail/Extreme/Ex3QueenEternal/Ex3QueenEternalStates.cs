@@ -130,6 +130,7 @@ sealed class Ex3QueenEternalStates : StateMachineBuilder
     private void P1VirtualShiftWind(uint id, float delay)
     {
         Cast(id, AID.VirtualShiftWind, delay, 5f, "Raidwide (wind platform)")
+            .ActivateOnEnter<WindGame8>()
             .SetHint(StateMachine.StateHint.Raidwide);
         Cast(id + 0x10u, AID.LawsOfWind, 5.2f, 4f);
         ComponentCondition<Aeroquell>(id + 0x20u, 0.1f, static comp => comp.Active)
@@ -154,7 +155,8 @@ sealed class Ex3QueenEternalStates : StateMachineBuilder
         Cast(id + 0x300u, AID.WorldShatterP1, 3f, 5f, "Raidwide + platform end")
             .SetHint(StateMachine.StateHint.Raidwide);
         ComponentCondition<AeroquellTwister>(id + 0x310u, 2.6f, _ => Module.Enemies((uint)OID.Twister).Count == 0)
-            .DeactivateOnExit<AeroquellTwister>();
+            .DeactivateOnExit<AeroquellTwister>()
+            .DeactivateOnExit<WindGame8>();
 
         P1ProsecutionOfWar(id + 0x1000u, 4.5f);
     }

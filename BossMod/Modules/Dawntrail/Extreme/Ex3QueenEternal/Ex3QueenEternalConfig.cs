@@ -22,6 +22,9 @@ sealed class Ex3QueenEternalConfig() : ConfigNode()
     [PropertyDisplay("Wind party stacks: Game8 sides", tooltip: "Aeroquell 4-player stacks: MT/H1/M1/R1 north-west, OT/H2/M2/R2 south-east. Also used by AI.")]
     public bool WindStacksGame8 = true;
 
+    [PropertyDisplay("Wind chains and knockback: Game8 flow", tooltip: "After the party stacks everyone gathers in the middle; when the chains appear DPS run north-east and tanks/healers south-west; after the chain breaks DPS take the knockback in the north row and tanks/healers in the south row. Also used by AI.")]
+    public bool WindFlowGame8 = true;
+
     [PropertyDisplay("Gravitational Empire: Game8 spots for defamation and cone tether", tooltip: "Defamation: ranged go south of their own platform, others off its outer edge. Cone tether: north of your own platform, DPS outside, tanks and healers inside. Also used by AI.")]
     public bool GravitationalEmpireGame8 = true;
 }

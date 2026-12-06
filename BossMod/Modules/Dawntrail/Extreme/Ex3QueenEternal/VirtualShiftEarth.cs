@@ -188,7 +188,8 @@ sealed class MeteorImpact(BossModule module) : Components.CastCounter(module, de
         // Game8: healers and ranged never place rocks, they hover in the gap for both rounds
         if (_config.MeteorImpactGame8 && !PlacesRocks(actor))
         {
-            hints.AddForbiddenZone(new SDInvertedCircle(_gapSpot, 2.5f), WorldState.FutureTime(2d));
+            var spot = EarthGame8.ViaHoverPad(Module, slot, actor, _gapSpot);
+            hints.AddForbiddenZone(new SDInvertedCircle(spot, spot == _gapSpot ? 2.5f : 1f), WorldState.FutureTime(2d));
         }
     }
 
@@ -215,6 +216,8 @@ sealed class MeteorImpact(BossModule module) : Components.CastCounter(module, de
             return;
 
         var shouldBeAbovePlatform = _config.MeteorImpactGame8 ? PlacesRocks(actor) : _numPlacedMeteors < 8;
+        if (!shouldBeAbovePlatform && _meteorsAbovePlatforms[slot] && Module.FindComponent<VirtualShiftEarth>() is { } shift && !shift.Flying[slot])
+            hints.Add("Get the hover buff in the middle of the platform first!");
         if (_meteorsAbovePlatforms[slot] != shouldBeAbovePlatform)
             hints.Add(shouldBeAbovePlatform ? "Fly above platform!" : "GTFO from platform!");
 
