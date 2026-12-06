@@ -53,7 +53,7 @@ sealed class P3DarkdragonDiveCounter(BossModule module) : Components.GenericTowe
             towerIndices[ClassifyTower(Towers[i].Position)] = i;
 
         var config = Service.Config.Get<DSW2Config>();
-        var assign = config.P3DarkdragonDiveCounterGroups.Resolve(Raid);
+        var assign = config.EffP3DarkdragonDiveCounterGroups.Resolve(Raid);
         foreach (var (slot, group) in assign)
         {
             var pos = group & 3;

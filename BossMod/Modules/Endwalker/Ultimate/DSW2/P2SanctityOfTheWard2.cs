@@ -244,7 +244,7 @@ sealed class P2SanctityOfTheWard2Towers1(BossModule module) : Components.CastTow
     private bool InitQuadrantAssignments(DSW2Config config)
     {
         var validAssignments = false;
-        foreach (var (slot, quadrant) in config.P2Sanctity2Pairs.Resolve(Raid))
+        foreach (var (slot, quadrant) in config.EffP2Sanctity2Pairs.Resolve(Raid))
         {
             validAssignments = true;
             _players[slot].AssignedQuadrant = quadrant;
@@ -294,7 +294,7 @@ sealed class P2SanctityOfTheWard2Towers1(BossModule module) : Components.CastTow
         if (q1swap && q2swap)
         {
             // both preys at wrong cardinal, swap according to our strategy
-            switch (config.P2Sanctity2SwapDirection)
+            switch (config.EffP2Sanctity2SwapDirection)
             {
                 case DSW2Config.P2PreySwapDirection.RotateCW:
                     // 0123->1230; this is equivalent to 3 swaps: 0123->1023->1032->1230
@@ -647,12 +647,12 @@ sealed class P2SanctityOfTheWard2Towers2(BossModule module) : Components.CastTow
     private void InitNonPreyAssignments()
     {
         var config = Service.Config.Get<DSW2Config>();
-        foreach (var (slot, quadrant) in config.P2Sanctity2Pairs.Resolve(Raid))
+        foreach (var (slot, quadrant) in config.EffP2Sanctity2Pairs.Resolve(Raid))
         {
             if (Raid[slot]?.Class.IsSupport() != _preyOnTH)
             {
                 var tower = 2 * quadrant;
-                if (config.P2Sanctity2NonPreyTowerCW)
+                if (config.EffP2Sanctity2NonPreyTowerCW)
                     tower += 1;
                 else
                     tower = tower == 0 ? 7 : tower - 1;

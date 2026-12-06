@@ -216,7 +216,7 @@ sealed class P2SanctityOfTheWard1Hints(BossModule module) : BossComponent(module
             _inited = true;
             _severStartDir = Angle.FromDirection(_sever.Source.Position - Arena.Center);
 
-            _groupEast = config.P2SanctityGroups.BuildGroupMask(1, Raid);
+            _groupEast = config.EffP2SanctityGroups.BuildGroupMask(1, Raid);
             if (_groupEast.None())
             {
                 _groupSwapHints = "unconfigured";
@@ -224,7 +224,7 @@ sealed class P2SanctityOfTheWard1Hints(BossModule module) : BossComponent(module
             else
             {
                 var startDir = _severStartDir.Rad;
-                if (config.P2SanctityRelative && startDir < 0f)
+                if (config.EffP2SanctityRelative && startDir < 0f)
                 {
                     // swap groups for relative assignment if needed
                     _groupEast.Raw ^= 0xff;

@@ -3,6 +3,22 @@
 [ConfigDisplay(Order = 0x201, Parent = typeof(EndwalkerConfig))]
 public sealed class DSW2Config() : ConfigNode()
 {
+    [PropertyDisplay("Japanese party finder assignments: override the group, pair and tower settings below", tooltip: "Taken from 14 Mana data center Summoner kills. Sanctity of the Ward (charges): MT, H1, M1, R1 east and OT, H2, M2, R2 west, absolute. Sanctity of the Ward (meteors): MT/R1 north, OT/R2 south, H1/M1 west, H2/M2 east; if both prey targets stand east and west, north swaps with west and south with east; players of the role without prey take the clockwise intercardinal for the second towers. Dive from Grace: forward arrow east, backward arrow west. Last Dive from Grace towers: MT and R1 north-west, OT and R2 north-east, H2 and M2 south-east, H1 and M1 south-west, tanks and melee flex. Mortal Vow: MT, OT, M1, R1. Outer and inner tower preferences in Sanctity and the Death of the Heavens positions are not overridden.")]
+    public bool JapaneseOverrides = true;
+
+    private static readonly GroupAssignmentLightParties _jpSanctityGroups = new() { Assignments = [1, 0, 1, 0, 1, 0, 1, 0] };
+    private static readonly GroupAssignmentDDSupportPairs _jpSanctity2Pairs = new() { Assignments = [0, 2, 3, 1, 3, 1, 0, 2] };
+    private static readonly GroupAssignmentUnique _jpDiveTowers = new() { Assignments = [0, 1, 7, 6, 3, 2, 4, 5] };
+
+    public GroupAssignmentLightParties EffP2SanctityGroups => JapaneseOverrides ? _jpSanctityGroups : P2SanctityGroups;
+    public bool EffP2SanctityRelative => !JapaneseOverrides && P2SanctityRelative;
+    public GroupAssignmentDDSupportPairs EffP2Sanctity2Pairs => JapaneseOverrides ? _jpSanctity2Pairs : P2Sanctity2Pairs;
+    public P2PreySwapDirection EffP2Sanctity2SwapDirection => JapaneseOverrides ? P2PreySwapDirection.PairsNW : P2Sanctity2SwapDirection;
+    public bool EffP2Sanctity2NonPreyTowerCW => JapaneseOverrides || P2Sanctity2NonPreyTowerCW;
+    public bool EffP3DiveFromGraceLookWest => JapaneseOverrides || P3DiveFromGraceLookWest;
+    public GroupAssignmentUnique EffP3DarkdragonDiveCounterGroups => JapaneseOverrides ? _jpDiveTowers : P3DarkdragonDiveCounterGroups;
+    public P6MortalVow EffP6MortalVowOrder => JapaneseOverrides ? P6MortalVow.TanksMeleeR1 : P6MortalVowOrder;
+
     [PropertyDisplay("P2 Sanctity of the Ward (charges): group assignments")]
     [GroupDetails(["West/Across", "East/Behind"])]
     [GroupPreset("Default light parties", [0, 1, 0, 1, 0, 1, 0, 1])]

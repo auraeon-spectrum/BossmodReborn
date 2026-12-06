@@ -82,7 +82,7 @@ sealed class P6MortalVow : Components.UniformStackSpread
 
     private Actor? DetermineNextPassTarget()
     {
-        if (_config.P6MortalVowOrder == DSW2Config.P6MortalVow.None)
+        if (_config.EffP6MortalVowOrder == DSW2Config.P6MortalVow.None)
             return null;
 
         var assignments = Service.Config.Get<PartyRolesConfig>().SlotsPerAssignment(Raid);
@@ -94,7 +94,7 @@ sealed class P6MortalVow : Components.UniformStackSpread
             1 => PartyRolesConfig.Assignment.MT,
             2 => PartyRolesConfig.Assignment.OT,
             3 => CanPassVowTo(assignments, PartyRolesConfig.Assignment.M1) ? PartyRolesConfig.Assignment.M1 : PartyRolesConfig.Assignment.M2,
-            4 => _config.P6MortalVowOrder == DSW2Config.P6MortalVow.TanksMeleeR1 ? PartyRolesConfig.Assignment.R1 : PartyRolesConfig.Assignment.R2,
+            4 => _config.EffP6MortalVowOrder == DSW2Config.P6MortalVow.TanksMeleeR1 ? PartyRolesConfig.Assignment.R1 : PartyRolesConfig.Assignment.R2,
             _ => PartyRolesConfig.Assignment.Unassigned
         };
         return role != PartyRolesConfig.Assignment.Unassigned && CanPassVowTo(assignments, role) ? Raid[assignments[(int)role]] : null;

@@ -105,9 +105,9 @@ sealed class P3DiveFromGrace(BossModule module) : Components.CastTowers(module, 
         if (_haveDirections)
             hints.Add($"Spot: {state.AssignedSpot switch
             {
-                1 => _config.P3DiveFromGraceLookWest ? "W" : "E",
+                1 => _config.EffP3DiveFromGraceLookWest ? "W" : "E",
                 2 => "S",
-                3 => _config.P3DiveFromGraceLookWest ? "E" : "W",
+                3 => _config.EffP3DiveFromGraceLookWest ? "E" : "W",
                 _ => "flex"
             }}", false);
 
@@ -282,7 +282,7 @@ sealed class P3DiveFromGrace(BossModule module) : Components.CastTowers(module, 
     }
 
     private static WDir DirectionForStack() => new(0, -_spotOffset); // TODO: this is arbitrary
-    private WDir DirectionForForwardArrow() => _config.P3DiveFromGraceLookWest ? DirectionForStack().OrthoR() : DirectionForStack().OrthoL();
+    private WDir DirectionForForwardArrow() => _config.EffP3DiveFromGraceLookWest ? DirectionForStack().OrthoR() : DirectionForStack().OrthoL();
 
     private List<WPos> SafeSpots(int slot)
     {
