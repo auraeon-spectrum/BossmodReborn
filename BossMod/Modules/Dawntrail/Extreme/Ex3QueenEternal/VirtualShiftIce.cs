@@ -119,25 +119,6 @@ sealed class Rush(BossModule module) : Components.GenericBaitAway(module)
         base.AddHints(slot, actor, hints);
     }
 
-    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
-    {
-        base.AddAIHints(slot, actor, assignment, hints);
-        if (!_config.SideTethersByRole)
-        {
-            return;
-        }
-        var count = CurrentBaits.Count;
-        for (var i = 0; i < count; ++i)
-        {
-            var b = CurrentBaits[i];
-            // second set only: sources of the first set are at the south edge
-            if (b.Target == actor && b.Source != actor && b.Source.Position.Z <= 110f)
-            {
-                hints.AddForbiddenZone(new SDInvertedCircle(SafeSpot(b.Source, actor, _config), 1f), b.Activation);
-            }
-        }
-    }
-
     public override void DrawArenaForeground(int pcSlot, Actor pc)
     {
         base.DrawArenaForeground(pcSlot, pc);
@@ -148,7 +129,7 @@ sealed class Rush(BossModule module) : Components.GenericBaitAway(module)
             if (b.Target == pc)
             {
                 Arena.AddLine(b.Source.Position, b.Target.Position, _unstretched[pcSlot] ? 0 : Colors.Safe);
-                Arena.ZoneCircleOutline(SafeSpot(b.Source, b.Target, _config), 1f, Colors.Safe);
+                Arena.ZoneCircleOutline(SafeSpot(b.Source, _config), 1f, Colors.Safe);
             }
         }
     }
@@ -218,7 +199,7 @@ sealed class Rush(BossModule module) : Components.GenericBaitAway(module)
         }
     }
 
-    private static WPos SafeSpot(Actor source, Actor target, Ex3QueenEternalConfig config)
+    private static WPos SafeSpot(Actor source, Ex3QueenEternalConfig config)
     {
         var center = new WPos(100f, 100f);
         var pos = source.Position;
@@ -233,11 +214,6 @@ sealed class Rush(BossModule module) : Components.GenericBaitAway(module)
         else
         {
             // second order
-            if (config.SideTethersByRole)
-            {
-                // fixed corners by role: tanks/healers SW, DD NE
-                return center + (target.Role is Role.Tank or Role.Healer ? new WDir(-15f, 9f) : new WDir(15f, -9f));
-            }
             var central = pos.Z < 96f;
             var strat = !config.SideTethersCrossStrategy ? (central ? -2f : 9f) : (central ? 9f : -9f);
             return center + new WDir(safeSide * 15f, strat);
