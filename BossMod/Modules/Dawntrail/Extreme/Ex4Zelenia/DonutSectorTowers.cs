@@ -21,6 +21,10 @@ sealed class DonutSectorTowers(BossModule module) : Components.GenericTowers(mod
                     ref var t = ref towers[i];
                     t.ForbiddenSoakers = forbidden;
                 }
+                if (Module.FindComponent<Emblazon>() is { Mechanic: null })
+                {
+                    Ex4Game8.AssignBloomTowers(Module, towers, forbidden, Ex4Game8.MidTile(_tiles));
+                }
             }
         }
     }

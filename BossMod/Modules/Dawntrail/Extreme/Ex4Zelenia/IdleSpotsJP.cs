@@ -6,5 +6,5 @@ namespace BossMod.Dawntrail.Extreme.Ex4Zelenia;
 sealed class Ex4IdleSpotsJP(BossModule module) : Components.IdleSpots(module,
 [
     (43221u, 1, 101f, 101.5f), (43068u, 2, 107.5f, 103f), (43068u, 3, 107.5f, 97f), (43213u, 1, 100.5f, 105.5f),
-    (43186u, 2, 100f, 106f), (43169u, 2, 100f, 106f), (43221u, 2, 100.5f, 101.5f), (43203u, 1, 100f, 105.5f)
+    (43186u, 2, 100f, 106f), (43169u, 2, 100f, 106f), (43221u, 2, 100.5f, 101.5f)
 ]);

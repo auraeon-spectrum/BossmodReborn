@@ -17,7 +17,8 @@ sealed class Ex4ZeleniaStates : StateMachineBuilder
             .Raw.Update = () => Module.PrimaryActor.IsDeadOrDestroyed || (Module.PrimaryActor.CastInfo?.Action.ID ?? 0u) == (uint)AID.PerfumedQuietusVisual;
         DeathPhase(2u, Phase2)
             .ActivateOnEnter<ArenaChanges>()
-            .ActivateOnEnter<FloorTiles>();
+            .ActivateOnEnter<FloorTiles>()
+            .ActivateOnEnter<RosebloodGame8>();
     }
 
     private void Phase1(uint id)

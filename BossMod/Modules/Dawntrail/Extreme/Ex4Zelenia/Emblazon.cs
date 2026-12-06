@@ -90,6 +90,7 @@ sealed class Emblazon(BossModule module) : Components.GenericTowers(module, (uin
                     ref var t = ref towers[i];
                     t.ForbiddenSoakers = forbidden;
                 }
+                Ex4Game8.AssignRoseTiles(Module, towers, Allowed, Mechanic, Ex4Game8.MidTile(_tiles), WedgeCenterDirection);
             }
             if (Towers.Count == 0)
             {
