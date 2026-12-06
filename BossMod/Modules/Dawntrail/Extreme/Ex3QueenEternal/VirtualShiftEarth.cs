@@ -161,6 +161,19 @@ sealed class MeteorImpact(BossModule module) : Components.CastCounter(module, de
     private BitMask _activeMeteors;
     private BitMask _meteorsAbovePlatforms;
     private int _numPlacedMeteors;
+    private readonly Ex3QueenEternalConfig _config = Service.Config.Get<Ex3QueenEternalConfig>();
+    private static readonly WPos _gapSpot = new(100f, 96f); // between the two platforms; where healers and ranged stand in Japanese kills
+
+    private static bool PlacesRocks(Actor actor) => actor.Role is Role.Tank or Role.Melee;
+
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        // Game8: healers and ranged never place rocks, they hover in the gap for both rounds
+        if (_config.MeteorImpactGame8 && !PlacesRocks(actor))
+        {
+            hints.AddForbiddenZone(new SDInvertedCircle(_gapSpot, 2.5f), WorldState.FutureTime(2d));
+        }
+    }
 
     public bool Active => _activeMeteors != default;
 
@@ -184,7 +197,7 @@ sealed class MeteorImpact(BossModule module) : Components.CastCounter(module, de
         if (!_activeMeteors[slot])
             return;
 
-        var shouldBeAbovePlatform = _numPlacedMeteors < 8;
+        var shouldBeAbovePlatform = _config.MeteorImpactGame8 ? PlacesRocks(actor) : _numPlacedMeteors < 8;
         if (_meteorsAbovePlatforms[slot] != shouldBeAbovePlatform)
             hints.Add(shouldBeAbovePlatform ? "Fly above platform!" : "GTFO from platform!");
 

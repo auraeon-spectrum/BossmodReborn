@@ -134,6 +134,32 @@ sealed class Rush(BossModule module) : Components.GenericBaitAway(module)
         }
     }
 
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        base.AddAIHints(slot, actor, assignment, hints);
+        if (!_config.RushAISpots || NumCasts != 0)
+        {
+            return;
+        }
+        for (var i = 0; i < CurrentBaits.Count; ++i)
+        {
+            var b = CurrentBaits[i];
+            if (b.Target == actor && b.Source != actor)
+            {
+                // tethered: run to the spot for this pillar
+                hints.AddForbiddenZone(new SDInvertedCircle(SafeSpot(b.Source, _config), 1.5f), Activation);
+                return;
+            }
+        }
+        if (!_everTethered[slot])
+        {
+            // not tethered yet: wait on the middle strip, so the tether starts short and is stretched by running out
+            hints.AddForbiddenZone(new SDInvertedCircle(new(100f, 100f), 3f), Activation != default ? Activation : WorldState.FutureTime(5d));
+        }
+    }
+
+    private BitMask _everTethered;
+
     public override void OnCastStarted(Actor caster, ActorCastInfo spell)
     {
         if (spell.Action.ID is (uint)AID.RushFirst or (uint)AID.RushSecond)
@@ -170,6 +196,7 @@ sealed class Rush(BossModule module) : Components.GenericBaitAway(module)
             if (slot >= 0)
             {
                 _unstretched[slot] = tether.ID == (uint)TetherID.RushShort;
+                _everTethered.Set(slot);
             }
         }
     }
