@@ -233,6 +233,7 @@ sealed class TheEndsEmbraceGame8(BossModule module) : BossComponent(module)
     private readonly Ex5NecronConfig _config = Service.Config.Get<Ex5NecronConfig>();
     private readonly PartyRolesConfig _roles = Service.Config.Get<PartyRolesConfig>();
     private bool _active;
+    private int _count;
     private DateTime _resolveAt;
 
     public override bool KeepOnPhaseChange => true;
@@ -242,6 +243,7 @@ sealed class TheEndsEmbraceGame8(BossModule module) : BossComponent(module)
         if (spell.Action.ID == (uint)AID.TheEndsEmbraceVisual)
         {
             _active = true;
+            ++_count;
             _resolveAt = Module.CastFinishAt(spell, 0.5d);
         }
     }
@@ -262,23 +264,45 @@ sealed class TheEndsEmbraceGame8(BossModule module) : BossComponent(module)
         }
     }
 
-    private WPos? Spot(PartyRolesConfig.Assignment assignment)
+    // 15 Japanese Summoner kills. First time: fixed spots (R2 104.5, 107). Second time the party forms one east-west row,
+    // north (z 92.5, 10 kills) or south (z 103.5, 4 kills) of the middle, R1 at x 93 and R2 at x 107; the row is read from the party.
+    private WPos? Spot(PartyRolesConfig.Assignment assignment, Actor actor)
     {
-        if (!_active || !_config.TheEndsEmbraceGame8)
+        if (!_active || !_config.TheEndsEmbraceGame8 || assignment is not (PartyRolesConfig.Assignment.R1 or PartyRolesConfig.Assignment.R2))
         {
             return null;
         }
-        return assignment switch
+        var r2 = assignment == PartyRolesConfig.Assignment.R2;
+        if (_count <= 1)
         {
-            PartyRolesConfig.Assignment.R1 => new(95f, 104.5f),
-            PartyRolesConfig.Assignment.R2 => new(106f, 106f),
-            _ => null
-        };
+            return r2 ? new WPos(104.5f, 107f) : new WPos(95f, 104.5f);
+        }
+        int north = 0, south = 0;
+        foreach (var p in Raid.WithoutSlot(false, true, true))
+        {
+            if (p == actor)
+            {
+                continue;
+            }
+            if (p.Position.Z < 98f)
+            {
+                ++north;
+            }
+            else
+            {
+                ++south;
+            }
+        }
+        if (Math.Abs(north - south) < 3)
+        {
+            return null;
+        }
+        return new WPos(r2 ? 107f : 93f, north > south ? 92.5f : 103.5f);
     }
 
     public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
     {
-        if (Spot(assignment) is WPos spot)
+        if (Spot(assignment, actor) is WPos spot)
         {
             hints.AddForbiddenZone(new SDInvertedCircle(spot, 1.5f), _resolveAt);
         }
@@ -286,7 +310,7 @@ sealed class TheEndsEmbraceGame8(BossModule module) : BossComponent(module)
 
     public override void DrawArenaForeground(int pcSlot, Actor pc)
     {
-        if (Spot(_roles[Raid.Members[pcSlot].ContentId]) is WPos spot)
+        if (Spot(_roles[Raid.Members[pcSlot].ContentId], pc) is WPos spot)
         {
             Arena.ZoneCircleOutline(spot, 1.5f, Colors.Safe);
         }
