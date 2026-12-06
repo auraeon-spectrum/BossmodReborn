@@ -1,4 +1,4 @@
-namespace BossMod.Dawntrail.Savage.M07SBruteAbombinator;
+﻿namespace BossMod.Dawntrail.Savage.M07SBruteAbombinator;
 
 sealed class M07SBruteAbombinatorStates : StateMachineBuilder
 {
@@ -6,7 +6,7 @@ sealed class M07SBruteAbombinatorStates : StateMachineBuilder
 
     public M07SBruteAbombinatorStates(BossModule module) : base(module)
     {
-        DeathPhase(default, SinglePhase);
+        DeathPhase(default, SinglePhase).ActivateOnEnter<M07SIdleSpotsJP>();
     }
 
     private void SinglePhase(uint id)

@@ -1,10 +1,10 @@
-namespace BossMod.Dawntrail.Savage.M11STheTyrant;
+﻿namespace BossMod.Dawntrail.Savage.M11STheTyrant;
 
 sealed class M11STheTyrantStates : StateMachineBuilder
 {
     public M11STheTyrantStates(BossModule module) : base(module)
     {
-        DeathPhase(default, SinglePhase)
+        DeathPhase(default, SinglePhase).ActivateOnEnter<M11SIdleSpotsJP>()
             .ActivateOnEnter<ArenaChanges>();
     }
 

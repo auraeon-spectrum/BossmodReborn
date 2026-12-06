@@ -1,4 +1,4 @@
-namespace BossMod.Dawntrail.Savage.M08SHowlingBlade;
+﻿namespace BossMod.Dawntrail.Savage.M08SHowlingBlade;
 
 sealed class M08SHowlingBladeStates : StateMachineBuilder
 {
@@ -7,7 +7,7 @@ sealed class M08SHowlingBladeStates : StateMachineBuilder
     public M08SHowlingBladeStates(M08SHowlingBlade module) : base(module)
     {
         _module = module;
-        SimplePhase(default, Phase1, "P1")
+        SimplePhase(default, Phase1, "P1").ActivateOnEnter<M08SIdleSpotsJP>()
             .Raw.Update = () => Module.PrimaryActor.IsDestroyed || Module.PrimaryActor.HPMP.CurHP <= 1u;
         SimplePhase(1u, Phase2, "P2")
             .SetHint(StateMachine.PhaseHint.StartWithDowntime)

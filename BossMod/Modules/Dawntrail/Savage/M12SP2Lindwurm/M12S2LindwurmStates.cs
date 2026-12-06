@@ -1,4 +1,4 @@
-namespace BossMod.Dawntrail.Savage.M12S2Lindwurm;
+﻿namespace BossMod.Dawntrail.Savage.M12S2Lindwurm;
 
 class M12S2LindwurmStates : StateMachineBuilder
 {

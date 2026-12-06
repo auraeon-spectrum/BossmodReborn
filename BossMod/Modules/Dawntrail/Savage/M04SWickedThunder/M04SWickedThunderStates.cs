@@ -1,4 +1,4 @@
-namespace BossMod.Dawntrail.Savage.M04SWickedThunder;
+﻿namespace BossMod.Dawntrail.Savage.M04SWickedThunder;
 
 sealed class M04SWickedThunderStates : StateMachineBuilder
 {
@@ -7,7 +7,7 @@ sealed class M04SWickedThunderStates : StateMachineBuilder
     public M04SWickedThunderStates(M04SWickedThunder module) : base(module)
     {
         _module = module;
-        SimplePhase(default, SinglePhase, "Single phase")
+        SimplePhase(default, SinglePhase, "Single phase").ActivateOnEnter<M04SIdleSpotsJP>()
             .Raw.Update = () => Module.PrimaryActor.IsDeadOrDestroyed && (_module.BossP2()?.IsDeadOrDestroyed ?? true);
     }
 

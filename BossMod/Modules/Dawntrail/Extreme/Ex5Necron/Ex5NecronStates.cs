@@ -1,4 +1,4 @@
-namespace BossMod.Dawntrail.Extreme.Ex5Necron;
+﻿namespace BossMod.Dawntrail.Extreme.Ex5Necron;
 
 sealed class Ex5NecronStates : StateMachineBuilder
 {
@@ -18,7 +18,7 @@ sealed class Ex5NecronStates : StateMachineBuilder
             return doom?.NumDooms > 0 && module.PrimaryActor.IsTargetable;
         }
         SimplePhase(default, Phase1, "P1")
-            .ActivateOnEnter<Intermission>().ActivateOnEnter<Ex5IdleSpots>().ActivateOnEnter<Ex5AutoAddle>().ActivateOnEnter<ShockwaveGame8>().ActivateOnEnter<TheEndsEmbraceGame8>()
+            .ActivateOnEnter<Intermission>().ActivateOnEnter<Ex5IdleSpotsJP>().ActivateOnEnter<Ex5AutoAddle>().ActivateOnEnter<ShockwaveGame8>().ActivateOnEnter<TheEndsEmbraceGame8>()
             .Raw.Update = () => module.PrimaryActor.IsDead || IntermissionStarted();
         SimplePhase(1u, Intermission, "P2")
             .Raw.Update = () => module.PrimaryActor.IsDead || TrackDoom();

@@ -9,7 +9,7 @@ sealed class UCOBStates : StateMachineBuilder
     public UCOBStates(UCOB module) : base(module)
     {
         _module = module;
-        SimplePhase(0u, Phase1Twintania1, "P1: Twintania pre neurolink 1 (100%-74%)")
+        SimplePhase(0u, Phase1Twintania1, "P1: Twintania pre neurolink 1 (100%-74%)").ActivateOnEnter<UCOBIdleSpotsJP>()
             .ActivateOnEnter<Hatch>()
             .ActivateOnEnter<P1Twister>()
             .Raw.Update = () => Module.FindComponent<Hatch>()?.NumNeurolinkSpawns > 0;

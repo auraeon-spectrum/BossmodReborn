@@ -4,7 +4,7 @@ sealed class M09SVampFataleStates : StateMachineBuilder
 {
     public M09SVampFataleStates(M09SVampFatale module) : base(module)
     {
-        DeathPhase(default, SinglePhase)
+        DeathPhase(default, SinglePhase).ActivateOnEnter<M09SIdleSpotsJP>()
             .ActivateOnEnter<ArenaChanges>();
     }
 

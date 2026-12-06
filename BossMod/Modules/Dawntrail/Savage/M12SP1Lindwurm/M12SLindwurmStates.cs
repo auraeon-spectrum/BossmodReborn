@@ -1,4 +1,4 @@
-namespace BossMod.Dawntrail.Savage.M12SLindwurm;
+﻿namespace BossMod.Dawntrail.Savage.M12SLindwurm;
 
 sealed class M12SLindwurmStates : StateMachineBuilder
 {
@@ -25,7 +25,7 @@ sealed class M12SLindwurmStates : StateMachineBuilder
         .ActivateOnEnter<VenomousScourgeGame8>()
         .ActivateOnEnter<CurtainCallGame8>()
         .ActivateOnEnter<M12SP1AutoAddle>()
-        .ActivateOnEnter<M12SP1IdleSpots>()
+        .ActivateOnEnter<M12SP1IdleSpotsJP>()
         .ActivateOnEnter<TheFixer>()
         .ActivateOnEnter<MortalSlayer>()
         .ActivateOnEnter<BurstingGrotesquerieAct1>()
