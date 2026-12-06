@@ -7,7 +7,7 @@ sealed class UWUStates : StateMachineBuilder
     public UWUStates(UWU module) : base(module)
     {
         _module = module;
-        SimplePhase(0u, Phase1Garuda, "P1: Garuda")
+        SimplePhase(0u, Phase1Garuda, "P1: Garuda").ActivateOnEnter<UWUIdleSpotsJP>()
             .ActivateOnEnter<BossPositioning>()
             .ActivateOnEnter<PartyPositioning>()
             .ActivateOnEnter<BeyondLimits>()
