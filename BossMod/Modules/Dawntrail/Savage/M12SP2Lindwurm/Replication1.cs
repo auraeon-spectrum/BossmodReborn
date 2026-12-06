@@ -608,6 +608,7 @@ sealed class Replication1Guidance : BossComponent
     readonly PartyRolesConfig _prc = Service.Config.Get<PartyRolesConfig>();
     readonly PartyRolesConfig.Assignment[] _assignments;
     readonly M12S2LindwurmConfig.Replication1Effective _rep1;
+    readonly M12S2LindwurmConfig _cfg = Service.Config.Get<M12S2LindwurmConfig>();
 
     // Cached on first non-null hit so we don't pay FindComponent's type-lookup every frame. The two components are
     // activated AFTER this one, so the lookup has to be lazy rather than done in the constructor.
@@ -672,8 +673,33 @@ sealed class Replication1Guidance : BossComponent
     // INITIAL POSITIONS
     // ------------------------------------------------------------
 
+    // Japanese party finder pre-positions, measured 12s after the Replication cast in 15 Summoner kills
+    static WPos? JapaneseInitialPosition(PartyRolesConfig.Assignment a) => a switch
+    {
+        PartyRolesConfig.Assignment.R2 => new(108f, 90.5f),
+        PartyRolesConfig.Assignment.H2 => new(110f, 93f),
+        PartyRolesConfig.Assignment.R1 => new(92f, 110f),
+        PartyRolesConfig.Assignment.H1 => new(90f, 107f),
+        PartyRolesConfig.Assignment.MT => new(94f, 94f),
+        PartyRolesConfig.Assignment.M1 => new(94.5f, 96f),
+        PartyRolesConfig.Assignment.OT => new(106f, 106f),
+        PartyRolesConfig.Assignment.M2 => new(106f, 104f),
+        _ => null
+    };
+
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        if (!_cfg.Rep1AIMovement || _assignments.Length != 8)
+            return;
+        var pos = DebuffsAssigned() ? FinalPosition(slot, actor) : InitialPosition(_assignments[slot]);
+        if (pos != null)
+            hints.GoalZones.Add(AIHints.GoalProximity(pos.Value, 30f, 20f));
+    }
+
     WPos InitialPosition(PartyRolesConfig.Assignment a)
     {
+        if (_cfg.Rep1JapanesePreposition && JapaneseInitialPosition(a) is WPos jp)
+            return jp;
         if (_rep1.IsStatic)
             return StaticInitialPosition(a);
         else

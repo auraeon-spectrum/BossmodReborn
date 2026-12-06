@@ -10,6 +10,12 @@ public sealed class M12S2LindwurmConfig : ConfigNode
     [PropertyDisplay("Replication 1 strategy")]
     public Replication1Strategy Rep1Strategy = Replication1Strategy.CloneRelative;
 
+    [PropertyDisplay("Replication 1: Japanese pre-positions", tooltip: "Before the debuffs: R2 and H2 far north-east, R1 and H1 far south-west, tank and melee pairs close to the boss north-west and south-east (15 Japanese Summoner kills; which tank/melee pair takes which side could not be told apart, MT/M1 north-west is assumed). The final spots still follow the strategy above; Clone Relative matched the Summoner in 13 of 14 kills.")]
+    public bool Rep1JapanesePreposition = true;
+
+    [PropertyDisplay("Replication 1: AI walks to the drawn spot", tooltip: "The guidance circle was only drawn before. With this on, AI movement treats it as a goal (hazards still take priority).")]
+    public bool Rep1AIMovement = true;
+
     public Replication1Effective GetReplication1()
         => new(Rep1Strategy);
 
