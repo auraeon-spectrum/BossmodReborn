@@ -4,7 +4,7 @@ sealed class Ex2ZoraalJaStates : StateMachineBuilder
 {
     public Ex2ZoraalJaStates(BossModule module) : base(module)
     {
-        DeathPhase(default, SinglePhase);
+        DeathPhase(default, SinglePhase).ActivateOnEnter<Ex2IdleSpotsJP>();
     }
 
     private void SinglePhase(uint id)

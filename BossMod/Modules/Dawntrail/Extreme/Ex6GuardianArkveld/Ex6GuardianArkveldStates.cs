@@ -1,10 +1,10 @@
-namespace BossMod.Dawntrail.Extreme.Ex6GuardianArkveld;
+﻿namespace BossMod.Dawntrail.Extreme.Ex6GuardianArkveld;
 
 sealed class Ex6GuardianArkveldStates : StateMachineBuilder
 {
     public Ex6GuardianArkveldStates(BossModule module) : base(module)
     {
-        DeathPhase(default, SinglePhase);
+        DeathPhase(default, SinglePhase).ActivateOnEnter<Ex6IdleSpotsJP>();
     }
 
     private void SinglePhase(uint id)

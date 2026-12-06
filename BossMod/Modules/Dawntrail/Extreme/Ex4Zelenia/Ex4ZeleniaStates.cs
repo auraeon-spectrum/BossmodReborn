@@ -1,11 +1,11 @@
-namespace BossMod.Dawntrail.Extreme.Ex4Zelenia;
+﻿namespace BossMod.Dawntrail.Extreme.Ex4Zelenia;
 
 sealed class Ex4ZeleniaStates : StateMachineBuilder
 {
     public Ex4ZeleniaStates(BossModule module) : base(module)
     {
         // splitting fight into 3 parts since you will likely be able to skip mechs in phase 1 once item lvl goes up
-        SimplePhase(default, Phase1, "P1")
+        SimplePhase(default, Phase1, "P1").ActivateOnEnter<Ex4IdleSpotsJP>()
             .ActivateOnEnter<ThornedCatharsisRaidwide>()
             .ActivateOnEnter<PerfumedQuietusRaidwide>()
             .Raw.Update = () => Module.PrimaryActor.IsDeadOrDestroyed || (Module.PrimaryActor.CastInfo?.Action.ID ?? 0u) == (uint)AID.BlessedBarricade;
