@@ -1,4 +1,4 @@
-namespace BossMod.Dawntrail.Savage.M12S2Lindwurm;
+﻿namespace BossMod.Dawntrail.Savage.M12S2Lindwurm;
 
 class Replication2Staging(BossModule module)
     : StagingAssignment<Replication2Role>(module, playerGroupSize: 2, cloneGroupSize: 6, hasBossTether: true)
@@ -40,6 +40,9 @@ class Replication2Staging(BossModule module)
     protected override Replication2Role DetermineCloneRole(WurmClone w)
     {
         var northAngle = _config.GetReplication2().RelativeNorth.Angle;
+        // Clones are numbered clockwise from relative north. In 70 Japanese kills the clone standing exactly on relative north (east)
+        // behaves as the LAST of its shape, not the first: the count effectively starts just clockwise of it. Half a degree moves it to the end.
+        var sortOffset = (_config.Rep2Strategy == Replication2Strategy.Ushiko ? 180.5f : 180f).Degrees();
 
         _sortedClones.Clear();
 
@@ -58,11 +61,11 @@ class Replication2Staging(BossModule module)
         {
             var maxIdx = i;
 
-            var maxVal = ((span[i].Actor.Position - center).ToAngle() - northAngle + 180f.Degrees()).Normalized().Rad;
+            var maxVal = ((span[i].Actor.Position - center).ToAngle() - northAngle + sortOffset).Normalized().Rad;
 
             for (var j = i + 1; j < count; ++j)
             {
-                var val = ((span[j].Actor.Position - center).ToAngle() - northAngle + 180f.Degrees()).Normalized().Rad;
+                var val = ((span[j].Actor.Position - center).ToAngle() - northAngle + sortOffset).Normalized().Rad;
 
                 if (val > maxVal)
                 {

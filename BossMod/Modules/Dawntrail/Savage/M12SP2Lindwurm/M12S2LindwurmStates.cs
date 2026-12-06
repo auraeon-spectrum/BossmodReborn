@@ -80,7 +80,8 @@ class M12S2LindwurmStates : StateMachineBuilder
     void Replication2(uint id, float delay)
     {
         Cast(id, AID.Staging, delay, 3f)
-            .ActivateOnEnter<Replication2Staging>();
+            .ActivateOnEnter<Replication2Staging>()
+            .ActivateOnEnter<Rep2PathsJP>();
         ComponentCondition<Replication2Staging>(id + 3u, 7.9f, static comp => comp.PlayersAssigned, "Player clones appear");
         Cast(id + 0x10u, AID.Replication, 3.3f, 3f);
 

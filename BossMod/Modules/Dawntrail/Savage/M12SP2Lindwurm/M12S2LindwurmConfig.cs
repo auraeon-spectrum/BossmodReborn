@@ -1,4 +1,4 @@
-namespace BossMod.Dawntrail.Savage.M12S2Lindwurm;
+﻿namespace BossMod.Dawntrail.Savage.M12S2Lindwurm;
 
 [ConfigDisplay(Order = 0x160, Parent = typeof(DawntrailConfig))]
 public sealed class M12S2LindwurmConfig : ConfigNode
@@ -15,6 +15,9 @@ public sealed class M12S2LindwurmConfig : ConfigNode
 
     [PropertyDisplay("Replication 1: AI walks to the drawn spot", tooltip: "The guidance circle was only drawn before. With this on, AI movement treats it as a goal (hazards still take priority).")]
     public bool Rep1AIMovement = true;
+
+    [PropertyDisplay("Replication 2: Japanese movement per role", tooltip: "After the Firefall Splash cast starts, AI prefers the spots where players with the same role stood in 70 Japanese kills (boss tether, no tether, both cones, and the shared path through Reenactment and Netherwrath for defamations). Stack roles have no fixed spots in the logs. Hazards and the module's own positions take priority.")]
+    public bool Rep2JapanesePaths = true;
 
     public Replication1Effective GetReplication1()
         => new(Rep1Strategy);
