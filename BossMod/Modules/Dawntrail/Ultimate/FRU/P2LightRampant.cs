@@ -237,8 +237,8 @@ sealed class P2LightRampantBanish(BossModule module) : P2Banish(module)
         if (Stacks.Count > 0 && Stacks[0].Activation > WorldState.FutureTime(1d))
         {
             var isSupport = assignment is PartyRolesConfig.Assignment.MT or PartyRolesConfig.Assignment.OT or PartyRolesConfig.Assignment.H1 or PartyRolesConfig.Assignment.H2;
-            if (_config.P2Banish2SupportsMoveToStack == isSupport)
-                assignedDirection += (_config.P2Banish2MoveCCWToStack ? 45f : -45f).Degrees();
+            if ((_config.JapaneseOverrides || _config.P2Banish2SupportsMoveToStack) == isSupport)
+                assignedDirection += (_config.JapaneseOverrides || _config.P2Banish2MoveCCWToStack ? 45f : -45f).Degrees();
             return Arena.Center + 10f * assignedDirection.ToDirection();
         }
         else if (Spreads.Count > 0 && Spreads[0].Activation > WorldState.FutureTime(1d))

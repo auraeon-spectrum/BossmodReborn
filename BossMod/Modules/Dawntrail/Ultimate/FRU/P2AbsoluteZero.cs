@@ -109,7 +109,7 @@ sealed class P2Intermission(BossModule module) : Components.GenericBaitAway(modu
     public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
     {
         // enemy priorities
-        var clockSpot = _config.P2IntermissionClockSpots[assignment];
+        var clockSpot = _config.JapaneseOverrides ? FRUConfig.JapaneseIntermissionSpot(assignment) : _config.P2IntermissionClockSpots[assignment];
         var count = hints.PotentialTargets.Count;
         for (var i = 0; i < count; ++i)
         {

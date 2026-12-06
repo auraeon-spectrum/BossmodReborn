@@ -3,6 +3,23 @@
 [ConfigDisplay(Order = 0x200, Parent = typeof(DawntrailConfig))]
 public sealed class FRUConfig() : ConfigNode()
 {
+    [PropertyDisplay("Japanese party finder overrides (from Summoner and Bard logs)", tooltip: "Replaces the settings below only where 24 Japanese kills (12 with one Summoner, 12 with one Bard) differ from the defaults. P2 intermission clock spots: MT N, OT S, M1 W, M2 E, H1 SW, H2 NE, R1 NW, R2 SE. P2 Banish after Light Rampant: supports move counter-clockwise to their DPS. Everything else checked (Cyclonic Break, Utopian Sky start, Banish spread spots for R1/R2) already matched the defaults.")]
+    public bool JapaneseOverrides = true;
+
+    // intermission clock spot (0 = N, clockwise) seen in Japanese kills; which healer and which melee takes which of their two spots follows the usual MT group west / OT group east split
+    public static int JapaneseIntermissionSpot(PartyRolesConfig.Assignment a) => a switch
+    {
+        PartyRolesConfig.Assignment.MT => 0,
+        PartyRolesConfig.Assignment.OT => 4,
+        PartyRolesConfig.Assignment.H1 => 5,
+        PartyRolesConfig.Assignment.H2 => 1,
+        PartyRolesConfig.Assignment.M1 => 6,
+        PartyRolesConfig.Assignment.M2 => 2,
+        PartyRolesConfig.Assignment.R1 => 7,
+        PartyRolesConfig.Assignment.R2 => 3,
+        _ => -1
+    };
+
     // TODO: fixed tethers option
     [PropertyDisplay("P1 Bound of Faith (light party tethers): group assignments & flex priority (lower number flexes)")]
     [GroupDetails(["N prio 1", "N prio 2", "N prio 3", "N prio 4", "S prio 1", "S prio 2", "S prio 3", "S prio 4"])]
