@@ -17,6 +17,7 @@ sealed class M12SLindwurmStates : StateMachineBuilder
     {
         ComponentCondition<Slaughtershed>(id, delay, comp => comp.NumCasts > 0, "Slaughtershed", 300, 300) // First cast around 5:40.
         .ActivateOnEnter<Slaughtershed>()
+        .ActivateOnEnter<SlaughtershedGame8>()
         .ActivateOnEnter<TheFixer>()
         .ActivateOnEnter<MortalSlayer>()
         .ActivateOnEnter<BurstingGrotesquerieAct1>()
