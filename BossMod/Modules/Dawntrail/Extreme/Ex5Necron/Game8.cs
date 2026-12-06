@@ -8,6 +8,12 @@ public sealed class Ex5NecronConfig : ConfigNode
 
     [PropertyDisplay("Smite of Gloom: Game8 spread spots for the two ranged", tooltip: "The six non-tanks spread on the half the tanks are not on (2 columns x 3 rows): ranged take the south row, R1 the west column and R2 the east column. No spot is given unless both tanks are on the same half. Also used by AI.")]
     public bool SmiteOfGloomGame8 = true;
+
+    [PropertyDisplay("Shockwave stacks: DPS stack on their own partner", tooltip: "Pairs (Fourfold): M1 with MT, M2 with OT, R1 with H1, R2 with H2. Light parties (Twofold): MT/H1/M1/R1 with MT, the rest with OT. In Japanese Summoner kills the Summoner in the R2 slot always shared with a healer on the east side. AI stands on the partner; no spot if the partner is not one of the targets.")]
+    public bool ShockwaveGame8 = true;
+
+    [PropertyDisplay("The End's Embrace: Game8 spread spots for the two ranged", tooltip: "Ranged take the inner south spots: R1 about (95, 104.5), R2 about (106, 106). Tanks and melee were north, healers on the outside south in the Japanese kills checked. Also used by AI.")]
+    public bool TheEndsEmbraceGame8 = true;
 }
 
 // Where the Summoner stood still (at least 4s within 1.5 units) in Japanese kills on FFLogs, keyed by the enemy cast that had just started.
@@ -152,6 +158,137 @@ sealed class SmiteOfGloomGame8(BossModule module) : BossComponent(module)
         if (Spot(pc, _roles[Raid.Members[pcSlot].ContentId]) is WPos spot)
         {
             Arena.ZoneCircleOutline(spot, 1f, Colors.Safe);
+        }
+    }
+}
+
+// Shockwave cones are baited on tanks (two stacks of four) or on tanks and healers (four pairs). Stock logic lets a DPS join any of them.
+// Japanese kills: pairs were always tank + melee and healer + ranged, the ranged on the same side as their healer.
+sealed class ShockwaveGame8(BossModule module) : BossComponent(module)
+{
+    private readonly Ex5NecronConfig _config = Service.Config.Get<Ex5NecronConfig>();
+    private readonly PartyRolesConfig _roles = Service.Config.Get<PartyRolesConfig>();
+
+    public override bool KeepOnPhaseChange => true;
+
+    private (WPos pos, DateTime activation)? Partner(PartyRolesConfig.Assignment assignment)
+    {
+        if (!_config.ShockwaveGame8)
+        {
+            return null;
+        }
+        var baits = Module.FindComponent<Shockwave>()?.CurrentBaits;
+        if (baits == null || baits.Count == 0)
+        {
+            return null;
+        }
+        var pairs = baits.Count > 2;
+        var want = assignment switch
+        {
+            PartyRolesConfig.Assignment.M1 => PartyRolesConfig.Assignment.MT,
+            PartyRolesConfig.Assignment.M2 => PartyRolesConfig.Assignment.OT,
+            PartyRolesConfig.Assignment.R1 => pairs ? PartyRolesConfig.Assignment.H1 : PartyRolesConfig.Assignment.MT,
+            PartyRolesConfig.Assignment.R2 => pairs ? PartyRolesConfig.Assignment.H2 : PartyRolesConfig.Assignment.OT,
+            PartyRolesConfig.Assignment.H1 => pairs ? PartyRolesConfig.Assignment.Unassigned : PartyRolesConfig.Assignment.MT,
+            PartyRolesConfig.Assignment.H2 => pairs ? PartyRolesConfig.Assignment.Unassigned : PartyRolesConfig.Assignment.OT,
+            _ => PartyRolesConfig.Assignment.Unassigned
+        };
+        if (want == PartyRolesConfig.Assignment.Unassigned)
+        {
+            return null;
+        }
+        for (var i = 0; i < baits.Count; ++i)
+        {
+            var target = baits[i].Target;
+            var slot = Raid.FindSlot(target.InstanceID);
+            if (slot >= 0 && _roles[Raid.Members[slot].ContentId] == want)
+            {
+                return (target.Position, baits[i].Activation);
+            }
+        }
+        return null;
+    }
+
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        if (Partner(assignment) is var partner && partner != null)
+        {
+            hints.AddForbiddenZone(new SDInvertedCircle(partner.Value.pos, 1.5f), partner.Value.activation);
+        }
+    }
+
+    public override void DrawArenaForeground(int pcSlot, Actor pc)
+    {
+        if (Partner(_roles[Raid.Members[pcSlot].ContentId]) is var partner && partner != null)
+        {
+            Arena.ZoneCircleOutline(partner.Value.pos, 1.5f, Colors.Safe);
+        }
+    }
+}
+
+// The End's Embrace (radius 3 spread). Japanese Summoner kills: tanks outer north, melee inner north, healers outer south, ranged inner south;
+// the R2 Summoner stood at about (106, 104-110), the other ranged at about (95, 104). Only the two ranged get a spot here.
+sealed class TheEndsEmbraceGame8(BossModule module) : BossComponent(module)
+{
+    private readonly Ex5NecronConfig _config = Service.Config.Get<Ex5NecronConfig>();
+    private readonly PartyRolesConfig _roles = Service.Config.Get<PartyRolesConfig>();
+    private bool _active;
+    private DateTime _resolveAt;
+
+    public override bool KeepOnPhaseChange => true;
+
+    public override void OnCastStarted(Actor caster, ActorCastInfo spell)
+    {
+        if (spell.Action.ID == (uint)AID.TheEndsEmbraceVisual)
+        {
+            _active = true;
+            _resolveAt = Module.CastFinishAt(spell, 0.5d);
+        }
+    }
+
+    public override void OnEventCast(Actor caster, ActorCastEvent spell)
+    {
+        if (spell.Action.ID == (uint)AID.TheEndsEmbrace)
+        {
+            _active = false;
+        }
+    }
+
+    public override void Update()
+    {
+        if (_active && WorldState.CurrentTime > _resolveAt.AddSeconds(3d))
+        {
+            _active = false;
+        }
+    }
+
+    private WPos? Spot(PartyRolesConfig.Assignment assignment)
+    {
+        if (!_active || !_config.TheEndsEmbraceGame8)
+        {
+            return null;
+        }
+        return assignment switch
+        {
+            PartyRolesConfig.Assignment.R1 => new(95f, 104.5f),
+            PartyRolesConfig.Assignment.R2 => new(106f, 106f),
+            _ => null
+        };
+    }
+
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        if (Spot(assignment) is WPos spot)
+        {
+            hints.AddForbiddenZone(new SDInvertedCircle(spot, 1.5f), _resolveAt);
+        }
+    }
+
+    public override void DrawArenaForeground(int pcSlot, Actor pc)
+    {
+        if (Spot(_roles[Raid.Members[pcSlot].ContentId]) is WPos spot)
+        {
+            Arena.ZoneCircleOutline(spot, 1.5f, Colors.Safe);
         }
     }
 }
