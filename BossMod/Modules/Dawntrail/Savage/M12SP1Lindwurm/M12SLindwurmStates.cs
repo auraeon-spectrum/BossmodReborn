@@ -20,6 +20,7 @@ sealed class M12SLindwurmStates : StateMachineBuilder
         .ActivateOnEnter<SlaughtershedGame8>()
         .ActivateOnEnter<MortalSlayerGame8>()
         .ActivateOnEnter<Act1PuddlesGame8>()
+        .ActivateOnEnter<Act1Game8>()
         .ActivateOnEnter<TheFixer>()
         .ActivateOnEnter<MortalSlayer>()
         .ActivateOnEnter<BurstingGrotesquerieAct1>()
