@@ -169,7 +169,9 @@ sealed class WindGame8(BossModule module) : BossComponent(module)
         }
         if (_rowPending[slot])
         {
-            return (null, row);
+            // 15 Japanese Summoner kills: once the chain is gone everyone returns to the middle of their row (x = 100, reached about 4s later)
+            // and takes Wind of Change from there, ending at x 92 or 108-111. Staying where the chain broke would be knocked off the far end.
+            return (new WPos(100f, row), null);
         }
         if (_gather)
         {
