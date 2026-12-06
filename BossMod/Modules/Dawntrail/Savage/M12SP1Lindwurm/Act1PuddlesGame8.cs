@@ -6,7 +6,10 @@ namespace BossMod.Dawntrail.Savage.M12SLindwurm;
 // If most of the party is already moving as a group, follow the group instead of the fixed path.
 sealed class Act1PuddlesGame8(BossModule module) : BossComponent(module)
 {
-    private static readonly WPos[] _path = [new(86.7f, 86.9f), new(89f, 92.3f), new(94.2f, 96.9f), new(100.3f, 98.4f)];
+    private static readonly WPos[] _pathAct1 = [new(86.7f, 86.9f), new(89f, 92.3f), new(94.2f, 96.9f), new(100.3f, 98.4f)];
+    // Curtain Call (15 Japanese Summoner kills): five sets, from the north-west corner east along the north edge, then into the middle
+    private static readonly WPos[] _pathCurtain = [new(91f, 87f), new(96.5f, 87f), new(102f, 87f), new(107.5f, 91f), new(104f, 98f)];
+    private WPos[] _path = _pathAct1;
 
     private readonly M12SLindwurmConfig _config = Service.Config.Get<M12SLindwurmConfig>();
     private bool _active;
@@ -23,7 +26,19 @@ sealed class Act1PuddlesGame8(BossModule module) : BossComponent(module)
     {
         switch (spell.Action.ID)
         {
+            case (uint)AID.GrotesquerieCurtainCall:
+                if (_config.CurtainCallGame8)
+                {
+                    _path = _pathCurtain;
+                    _active = true;
+                    _drops = 0;
+                    _lastDrop = default;
+                    _gatherFrom = WorldState.CurrentTime;
+                    _nextDrop = Module.CastFinishAt(spell, 1.3d);
+                }
+                break;
             case (uint)AID.GrotesquerieAct1:
+                _path = _pathAct1;
                 _active = true;
                 _drops = 0;
                 _lastDrop = default;

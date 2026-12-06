@@ -2,7 +2,12 @@ namespace BossMod.Dawntrail.Savage.M12SLindwurm;
 
 sealed class Slaughtershed0(BossModule module) : Components.RaidwideCastsDelay(module, [(uint)AID.Slaughtershed1, (uint)AID.Slaughtershed2], [(uint)AID.Slaughtershed0], 2.4d);
 sealed class unk_46194(BossModule module) : Components.RaidwideCast(module, (uint)AID.unk_46194);
-sealed class RavenousReach1(BossModule module) : Components.SimpleAOEs(module, (uint)AID.RavenousReach1, new AOEShapeCone(35f, 60f.Degrees()));
+sealed class RavenousReach1(BossModule module) : Components.SimpleAOEs(module, (uint)AID.RavenousReach1, new AOEShapeCone(35f, 60f.Degrees()))
+{
+    // Curtain Call: players with Rotting Flesh have to be hit by this cone, so it is not a danger zone for them
+    public override ReadOnlySpan<AOEInstance> ActiveAOEs(int slot, Actor actor)
+        => actor.FindStatus((uint)SID.RottingFlesh) != null ? [] : base.ActiveAOEs(slot, actor);
+}
 sealed class PhagocyteSpotlight0(BossModule module) : Components.SimpleAOEs(module, (uint)AID.PhagocyteSpotlight0, 5f);
 sealed class GrandEntrance0(BossModule module) : Components.SimpleAOEs(module, (uint)AID.GrandEntrance0, 2f);
 sealed class GrandEntrance1(BossModule module) : Components.SimpleAOEs(module, (uint)AID.GrandEntrance1, 2f);

@@ -33,6 +33,7 @@ sealed class GrotesquerieAct3(BossModule module) : Components.GenericAOEs(module
 
     private readonly ushort[] _direction = new ushort[8];
     private readonly DateTime[] _mitoticExpire = new DateTime[8];
+    private readonly M12SLindwurmConfig _config = Service.Config.Get<M12SLindwurmConfig>();
 
     public override ReadOnlySpan<AOEInstance> ActiveAOEs(int slot, Actor actor) => CollectionsMarshal.AsSpan(_aoes);
 
@@ -242,6 +243,19 @@ sealed class GrotesquerieAct3(BossModule module) : Components.GenericAOEs(module
         Arena.ZoneCircleOutline(towerPos, 3f, Colors.Object);
     }
 
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        base.AddAIHints(slot, actor, assignment, hints);
+        if (!_config.Act3SpotsGame8 || _pattern == Pattern.Unknown || _arenaPhase == ArenaPhase.PartiallyConnected)
+            return;
+        var dir = _direction[slot];
+        if (dir == 0)
+            return;
+        var spot = GetSafeSpot(dir, actor.Class.IsSupport());
+        if (spot != default)
+            hints.AddForbiddenZone(new SDInvertedCircle(spot, SafeSpotRadius), _aoes.Count != 0 ? _aoes[0].Activation : WorldState.FutureTime(3d));
+    }
+
     private void DrawAllDefamations()
     {
         foreach (var actor in Raid.WithoutSlot(false, true, true))
@@ -264,8 +278,8 @@ sealed class GrotesquerieAct3(BossModule module) : Components.GenericAOEs(module
         {
             return direction switch
             {
-                DirSouth => isSupport ? CardinalNorthSupp : CardinalNorthDPS,
-                DirNorth => isSupport ? CardinalSouthSupp : CardinalSouthDPS,
+                DirSouth => isSupport != _config.Act3SpotsGame8 ? CardinalNorthSupp : CardinalNorthDPS, // Japanese logs: DPS take (96, 86)
+                DirNorth => isSupport != _config.Act3SpotsGame8 ? CardinalSouthSupp : CardinalSouthDPS, // Japanese logs: DPS take (96, 106)
                 DirWest => isSupport ? CardinalEastSupp : CardinalEastDPS,
                 DirEast => isSupport ? CardinalWestSupp : CardinalWestDPS,
                 _ => default
