@@ -108,7 +108,8 @@ sealed class P3BlackfireLiquidHell(BossModule module) : LiquidHellBase(module)
             if (actor.Position.InRect(Arena.Center, _blackfire.RelativeNorth, 60f, 60f, 6f))
             {
                 var relN = _blackfire.RelativeNorth.ToDirection();
-                var safety = actor.Class.IsDD() ? relN.OrthoL() : relN.OrthoR();
+                // three-healer Mintotto (Japanese kills): DPS east of Nael, tanks and healers west - the mirror image of the stock sides
+                var safety = actor.Class.IsDD() != Service.Config.Get<UCOBConfig>().H3Active(Raid) ? relN.OrthoL() : relN.OrthoR();
                 hints.AddForbiddenZone(new SDInvertedCircle(Arena.Center + relN * 17f + safety * 8f, 2f));
             }
             else
@@ -159,6 +160,7 @@ sealed class P3BlackfireTower(BossModule module) : Components.CastTowers(module,
             var towers = CollectionsMarshal.AsSpan(Towers);
             var raid = Raid.WithSlot(true, true, true);
             var lenR = raid.Length;
+            var h3 = Service.Config.Get<UCOBConfig>().H3Active(Raid);
 
             for (var i = 0; i < count; ++i)
             {
@@ -185,6 +187,20 @@ sealed class P3BlackfireTower(BossModule module) : Components.CastTowers(module,
                     {
                         var p = raid[j];
                         if (p.Item2.Class.IsSupport())
+                        {
+                            mask.Set(p.Item1);
+                        }
+                    }
+                }
+                if (h3)
+                {
+                    // three-healer Mintotto (Japanese kills, Nael = north): north-east DPS, south-east tank, both west towers healers
+                    mask = default;
+                    for (var j = 0; j < lenR; ++j)
+                    {
+                        var p = raid[j];
+                        var allowed = towerE ? (towerN ? p.Item2.Class.IsDD() : p.Item2.Role == Role.Tank) : p.Item2.Role == Role.Healer;
+                        if (!allowed)
                         {
                             mask.Set(p.Item1);
                         }
@@ -272,6 +288,36 @@ sealed class P3BlackfireTower(BossModule module) : Components.CastTowers(module,
 
         var towers = CollectionsMarshal.AsSpan(Towers);
         RefSort.Sort(towers, new TowerComparer(relativeN, relativeW, Arena.Center));
+
+        if (Service.Config.Get<UCOBConfig>().H3Active(Raid))
+        {
+            // towers are now ordered north-west, south-west, north-east, south-east. One tank, one healer and two DPS are marked, so exactly one DPS and one tank are left for the east towers;
+            // the two unmarked healers take the west towers, H1 > H2 > third healer for the northern one
+            if (towers.Length == 4)
+            {
+                var byRole = _prc.SlotsPerAssignment(Raid);
+                var party = Raid.WithSlot(true, true, true);
+                var n = 0;
+                for (var rank = 0; rank < 3 && n < 2; ++rank)
+                {
+                    for (var i = 0; i < party.Length && n < 2; ++i)
+                    {
+                        var slot = party[i].Item1;
+                        if (party[i].Item2.Role != Role.Healer || _stackTargets[slot])
+                        {
+                            continue;
+                        }
+                        var r = byRole.Length == 0 ? 2 : byRole[(int)PartyRolesConfig.Assignment.H1] == slot ? 0 : byRole[(int)PartyRolesConfig.Assignment.H2] == slot ? 1 : 2;
+                        if (r == rank)
+                        {
+                            towers[n++].ForbiddenSoakers = ~BitMask.Build(slot);
+                        }
+                    }
+                }
+            }
+            _assigned = true;
+            return;
+        }
 
         var ti = 0;
         var si = 0;
@@ -380,7 +426,7 @@ sealed class P3MegaflareStack(BossModule module) : Components.UniformStackSpread
                     return;
                 }
             }
-            hints.AddForbiddenZone(new SDInvertedCircle(Arena.Center + (_blackfire.RelativeNorth + 180f.Degrees()).ToDirection() * 8f, 2.5f), stack.Activation);
+            hints.AddForbiddenZone(new SDInvertedCircle(Arena.Center + (_blackfire.RelativeNorth + 180f.Degrees()).ToDirection() * (Service.Config.Get<UCOBConfig>().H3Active(Raid) ? 13f : 8f), 2.5f), stack.Activation);
         }
     }
 }

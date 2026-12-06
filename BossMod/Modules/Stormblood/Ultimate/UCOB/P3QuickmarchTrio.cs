@@ -40,7 +40,7 @@ sealed class P3QuickmarchTrio(UCOB module) : BossComponent(module)
             RelativeNorth = actor.Position;
             _diveAt = WorldState.FutureTime(5.1f);
             var dirToNorth = Angle.FromDirection(actor.Position - Module.Center);
-            var assignments = _config.P3QuickmarchTrioAssignments.Resolve(Raid);
+            var assignments = _config.EffectiveQuickmarch(Raid).Resolve(Raid);
             var count = assignments.Count;
             var center = Arena.Center;
             for (var i = 0; i < count; ++i)
@@ -177,8 +177,10 @@ sealed class P3MegaflareSpreadStack : Components.UniformStackSpread
 
             if (isTarget)
             {
-                var safeDir = (_trio.RelativeNorth - Arena.Center).ToAngle() + 135f.Degrees();
-                hints.AddForbiddenZone(new SDInvertedCircle(Arena.Center + safeDir.ToDirection() * 5f, 1f));
+                // three-healer Mintotto: the three DPS stack on the right side, in the middle of their line-up (Japanese kills: 90 degrees clockwise from Bahamut, 9-15 from the centre)
+                var h3 = Service.Config.Get<UCOBConfig>().H3Active(Raid);
+                var safeDir = (_trio.RelativeNorth - Arena.Center).ToAngle() + (h3 ? -90f : 135f).Degrees();
+                hints.AddForbiddenZone(new SDInvertedCircle(Arena.Center + safeDir.ToDirection() * (h3 ? 11.5f : 5f), h3 ? 1.5f : 1f));
             }
 
             // everyone else should avoid the stack, it will kill healers and do ~50% to tanks

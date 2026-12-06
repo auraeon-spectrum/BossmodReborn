@@ -86,7 +86,7 @@ sealed class P3QuickmarchEarthShaker : P3EarthShaker
         }
         else if (actor.Role != Role.Tank)
         {
-            hints.AddForbiddenZone(new SDInvertedRect(center, dirNorth + 135f.Degrees(), 60f, default, 1f), baits[0].Activation);
+            hints.AddForbiddenZone(new SDInvertedRect(center, dirNorth + (Service.Config.Get<UCOBConfig>().H3Active(Raid) ? -90f : 135f).Degrees(), 60f, default, 1f), baits[0].Activation);
         }
 
         BitMask damage = default;
@@ -111,10 +111,11 @@ sealed class P3TenstrikeEarthShaker : P3EarthShaker
     private int _numHatches;
     private readonly int[] _qmOrder = Utils.MakeArray(PartyState.MaxPartySize, -1);
     private readonly bool _haveOrder;
+    private readonly bool _h3;
 
     public P3TenstrikeEarthShaker(UCOB module) : base(module)
     {
-        var assignments = Service.Config.Get<UCOBConfig>().P3QuickmarchTrioAssignments.Resolve(Raid);
+        var assignments = Service.Config.Get<UCOBConfig>().EffectiveQuickmarch(Raid).Resolve(Raid);
         var count = assignments.Count;
         for (var i = 0; i < count; ++i)
         {
@@ -122,6 +123,7 @@ sealed class P3TenstrikeEarthShaker : P3EarthShaker
             _qmOrder[slot] = group;
         }
         _haveOrder = Array.TrueForAll(_qmOrder, static q => q >= 0);
+        _h3 = Service.Config.Get<UCOBConfig>().H3Active(Raid);
     }
 
     public override void OnEventIcon(Actor actor, uint iconID, ulong targetID)
@@ -132,23 +134,59 @@ sealed class P3TenstrikeEarthShaker : P3EarthShaker
         {
             if (CurrentBaits.Count == 4)
             {
-                SortBaits(CurrentBaits);
+                SortBaits(CurrentBaits, NumCasts < 4);
             }
             if (FutureBaits.Count == 4)
             {
-                SortBaits(FutureBaits);
+                SortBaits(FutureBaits, false);
             }
         }
     }
 
-    private void SortBaits(List<Bait> baits) => baits.Sort((a, b) => SortKey(a).CompareTo(SortKey(b)));
+    private void SortBaits(List<Bait> baits, bool firstSet) => baits.Sort((a, b) => SortKey(a, firstSet).CompareTo(SortKey(b, firstSet)));
 
-    private ulong SortKey(Bait b)
+    // stock: both sets fan out over the south half from east (order 0) to west. Three-healer Mintotto: the first set fans out over the north half instead
+    private static Angle AngleOf(int order, bool northHalf) => (northHalf ? 90f + order * 60f : 90f - order * 60f).Degrees();
+
+    // three-healer Mintotto: party finder players often trade places with a neighbour; if another marked player already stands on my spot, take theirs
+    private int H3Swap(Actor actor, ReadOnlySpan<Bait> baits, int myOrder, bool northHalf)
+    {
+        if (!_h3)
+        {
+            return myOrder;
+        }
+        var mySpot = Arena.Center + 19f * AngleOf(myOrder, northHalf).ToDirection();
+        if ((actor.Position - mySpot).LengthSq() < 25f)
+        {
+            return myOrder;
+        }
+        for (var i = 0; i < baits.Length; ++i)
+        {
+            if (i != myOrder && (baits[i].Target.Position - mySpot).LengthSq() < 25f)
+            {
+                return i;
+            }
+        }
+        return myOrder;
+    }
+
+    private ulong SortKey(Bait b, bool firstSet)
     {
         if (_haveOrder)
         {
             var slot = Raid.FindSlot(b.Target.InstanceID);
-            return slot >= 0 ? (ulong)_qmOrder[slot] : ulong.MaxValue;
+            if (slot < 0)
+            {
+                return ulong.MaxValue;
+            }
+            var q = _qmOrder[slot];
+            if (!_h3)
+            {
+                return (ulong)q;
+            }
+            // three-healer Mintotto (Japanese kills): spots are numbered from east to west; the left half of the line-up (H1 MT ST H2) takes the west spots and the right half (D1 D2 D3 H3) the east spots, the top of the line-up further north
+            var left = q < 4;
+            return (ulong)(firstSet ? (left ? 4 + q : 7 - q) : (left ? 7 - q : q - 4));
         }
         return b.Target.InstanceID;
     }
@@ -162,14 +200,16 @@ sealed class P3TenstrikeEarthShaker : P3EarthShaker
             if (myOrder >= 0)
             {
                 var act = baits[myOrder].Activation;
-                var myAngle = (90f - myOrder * 60f).Degrees();
+                var northHalf = _h3 && NumCasts < 4;
+                myOrder = H3Swap(actor, baits, myOrder, northHalf);
+                var myAngle = AngleOf(myOrder, northHalf);
                 hints.AddForbiddenZone(new SDInvertedRect(Arena.Center, myAngle, 50f, default, 1f), act);
-                hints.AddForbiddenZone(new SDCircle(Arena.Center, NumCasts >= 4 ? 6.5f : 16f), act);
+                hints.AddForbiddenZone(new SDCircle(Arena.Center, NumCasts >= 4 ? (_h3 ? 14f : 6.5f) : 16f), act);
             }
             else
             {
                 // non baiters stand north
-                hints.AddForbiddenZone(new SDInvertedCircle(new(default, -8f), 4f), baits[0].Activation);
+                hints.AddForbiddenZone(new SDInvertedCircle(new(default, _h3 && NumCasts < 4 ? 9f : -8f), 4f), baits[0].Activation);
             }
         }
         else if (CurrentBaits.Count == 0)

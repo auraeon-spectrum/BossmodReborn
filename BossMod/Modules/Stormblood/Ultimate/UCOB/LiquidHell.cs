@@ -69,11 +69,38 @@ sealed class P3LiquidHell(BossModule module) : LiquidHellBase(module)
 
     private static readonly WPos[] _fixedBaits = [new(9f, 17f), new(4.5f, 17.8f), new(-0.2f, 18f), new(-4f, 17.3f), new(-7.2f, 15.3f)];
 
+    // three-healer Mintotto (Japanese kills): D3 baits from the west edge round to the south-west
+    private static readonly WPos[] _h3Baits = [new(-19.5f, 2f), new(-18.5f, 4.5f), new(-17.5f, 7f), new(-15.5f, 10.5f), new(-13.5f, 13f)];
+    private int _baiterSlot = -2;
+    private bool _h3Path;
+
+    private bool IsBaiter(int slot, PartyRolesConfig.Assignment assignment)
+    {
+        if (_baiterSlot == -2)
+        {
+            var cfg = Service.Config.Get<UCOBConfig>();
+            _h3Path = cfg.H3Active(Raid);
+            _baiterSlot = -1;
+            if (_h3Path)
+            {
+                var order = cfg.H3Order(Raid);
+                for (var i = 0; i < order.Length; ++i)
+                {
+                    if (order[i] == 6)
+                    {
+                        _baiterSlot = i;
+                    }
+                }
+            }
+        }
+        return _h3Path ? slot == _baiterSlot : assignment == PartyRolesConfig.Assignment.R1;
+    }
+
     public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
     {
-        if (assignment == PartyRolesConfig.Assignment.R1 && _twintania.Count != 0 && NumCasts < 5)
+        if (IsBaiter(slot, assignment) && _twintania.Count != 0 && NumCasts < 5)
         {
-            hints.AddForbiddenZone(new SDPrecisePosition(_fixedBaits[NumCasts], new(0f, 1f), 0.5f, actor.Position, 0.1f), _nextCast);
+            hints.AddForbiddenZone(new SDPrecisePosition((_h3Path ? _h3Baits : _fixedBaits)[NumCasts], new(0f, 1f), 0.5f, actor.Position, 0.1f), _nextCast);
             return;
         }
 
@@ -169,14 +196,16 @@ sealed class P1LiquidHell(BossModule module) : LiquidHellBase(module)
 
             bool isBaiter;
 
-            var slotR1 = assignments[(int)PartyRolesConfig.Assignment.R1];
+            // three-healer Mintotto: H2 baits in phase 1 (the Scholar in 13 of 14 Japanese kills); stock: R1
+            var baiter = Service.Config.Get<UCOBConfig>().H3Active(Raid) ? PartyRolesConfig.Assignment.H2 : PartyRolesConfig.Assignment.R1;
+            var slotR1 = assignments[(int)baiter];
             if (_hatch.IsTarget(slotR1))
             {
                 isBaiter = assignment == PartyRolesConfig.Assignment.H1;
             }
             else
             {
-                isBaiter = assignment == PartyRolesConfig.Assignment.R1;
+                isBaiter = assignment == baiter;
             }
 
             if (isBaiter)
