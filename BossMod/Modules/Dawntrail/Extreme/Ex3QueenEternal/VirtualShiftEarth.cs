@@ -86,6 +86,10 @@ sealed class LawsOfEarthBurst1 : LawsOfEarthBurst
     public LawsOfEarthBurst1(BossModule module) : base(module)
     {
         AddTowers(WorldState.FutureTime(5d), VirtualShiftEarth.Midpoint, VirtualShiftEarth.CenterOffset, new(default, 6f), new(2f, default));
+        if (EarthGame8.Config.TowersGame8)
+        {
+            EarthGame8.AssignFirstTowers(Raid, Towers);
+        }
     }
 }
 
@@ -94,6 +98,19 @@ sealed class LawsOfEarthBurst2 : LawsOfEarthBurst
     public LawsOfEarthBurst2(BossModule module) : base(module)
     {
         AddTowers(WorldState.FutureTime(8.8d), VirtualShiftEarth.Midpoint, VirtualShiftEarth.CenterOffset, new(default, 5f));
+    }
+
+    private bool _game8Assigned;
+
+    public override void Update()
+    {
+        base.Update();
+        // once both defamations and both cone tethers are known, hand the four towers to the four free players
+        if (!_game8Assigned && EarthGame8.Config.TowersGame8 && Towers.Count != 0 && Towers[0].ForbiddenSoakers.NumSetBits() == 4)
+        {
+            _game8Assigned = true;
+            EarthGame8.AssignSecondTowers(Raid, Towers, Towers[0].ForbiddenSoakers);
+        }
     }
 
     public override void OnCastStarted(Actor caster, ActorCastInfo spell)

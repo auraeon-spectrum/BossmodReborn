@@ -174,10 +174,12 @@ sealed class Ex3QueenEternalStates : StateMachineBuilder
 
         Cast(id + 0x200u, AID.GravitationalEmpire, 5.2f, 7f)
             .ActivateOnEnter<GravityPillar>()
+            .ActivateOnEnter<GravitationalEmpireGame8>()
             .ActivateOnEnter<GravityRay>()
             .ActivateOnEnter<LawsOfEarthBurst2>();
         ComponentCondition<GravityRay>(id + 0x210u, 1f, static comp => comp.NumCasts > 0, "Defamations + Cones")
             .DeactivateOnExit<GravityPillar>() // resolves right before cones
+            .DeactivateOnExit<GravitationalEmpireGame8>()
             .DeactivateOnExit<GravityRay>();
         ComponentCondition<LawsOfEarthBurst>(id + 0x220u, 0.8f, static comp => comp.NumCasts > 0, "Towers")
             .DeactivateOnExit<LawsOfEarthBurst>();

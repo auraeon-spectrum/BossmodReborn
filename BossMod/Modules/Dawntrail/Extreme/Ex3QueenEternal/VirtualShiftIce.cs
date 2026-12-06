@@ -147,7 +147,7 @@ sealed class Rush(BossModule module) : Components.GenericBaitAway(module)
             if (b.Target == actor && b.Source != actor)
             {
                 // tethered: run to the spot for this pillar
-                hints.AddForbiddenZone(new SDInvertedCircle(SafeSpot(b.Source, _config), 1.5f), Activation);
+                hints.AddForbiddenZone(new SDInvertedCircle(SafeSpot(b.Source, _config), 0.8f), Activation);
                 return;
             }
         }
@@ -236,7 +236,8 @@ sealed class Rush(BossModule module) : Components.GenericBaitAway(module)
         {
             // first order
             var inner = offX < 6f;
-            return center + new WDir(safeSide * (inner ? 15f : 10f), -19f);
+            // Japanese kills: the south pillars need about 35 of stretch (33 failed twice), so stand right in the far corner
+            return center + new WDir(safeSide * (inner ? 15.3f : 10.5f), -19.3f);
         }
         else
         {
