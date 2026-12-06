@@ -11,6 +11,27 @@ sealed class MassMacabre(BossModule module) : Components.GenericTowers(module)
         {
             AddTower(new(100f, 94f), 4, 0x1Cul, 6.1d);
             AddTower(new(100f, 106f), 4, 0x21ul, 6.1d);
+            if (Service.Config.Get<Ex5NecronConfig>().MassMacabreGame8)
+            {
+                // Game8 / Japanese kills (6 of 6): tanks and melee take the north tower, healers and ranged the south one
+                BitMask tanksAndMelee = default, healersAndRanged = default;
+                foreach (var (slot, member) in Raid.WithSlot(true, true, true))
+                {
+                    if (member.Role is Role.Tank or Role.Melee)
+                    {
+                        tanksAndMelee.Set(slot);
+                    }
+                    else
+                    {
+                        healersAndRanged.Set(slot);
+                    }
+                }
+                if (tanksAndMelee.NumSetBits() == 4 && healersAndRanged.NumSetBits() == 4)
+                {
+                    Towers.Ref(Towers.Count - 2).ForbiddenSoakers = healersAndRanged;
+                    Towers.Ref(Towers.Count - 1).ForbiddenSoakers = tanksAndMelee;
+                }
+            }
         }
     }
 

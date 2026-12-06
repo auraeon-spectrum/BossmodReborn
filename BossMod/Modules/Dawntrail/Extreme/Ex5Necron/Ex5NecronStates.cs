@@ -18,7 +18,7 @@ sealed class Ex5NecronStates : StateMachineBuilder
             return doom?.NumDooms > 0 && module.PrimaryActor.IsTargetable;
         }
         SimplePhase(default, Phase1, "P1")
-            .ActivateOnEnter<Intermission>()
+            .ActivateOnEnter<Intermission>().ActivateOnEnter<Ex5IdleSpots>().ActivateOnEnter<Ex5AutoAddle>()
             .Raw.Update = () => module.PrimaryActor.IsDead || IntermissionStarted();
         SimplePhase(1u, Intermission, "P2")
             .Raw.Update = () => module.PrimaryActor.IsDead || TrackDoom();
@@ -130,7 +130,7 @@ sealed class Ex5NecronStates : StateMachineBuilder
     private void MementoMori(uint id, float delay)
     {
         ComponentCondition<MementoMori>(id, delay, static comp => comp.NumCasts != 0, "Line AOE")
-            .ActivateOnEnter<SmiteOfGloom>()
+            .ActivateOnEnter<SmiteOfGloom>().ActivateOnEnter<SmiteOfGloomGame8>()
             .ActivateOnEnter<ChokingGraspMM>()
             .ActivateOnEnter<MementoMori>();
         ComponentCondition<MementoMori>(id + 0x10u, 1.1f, comp => Module.Arena.Bounds is not ArenaBoundsRect, "Arena split");
