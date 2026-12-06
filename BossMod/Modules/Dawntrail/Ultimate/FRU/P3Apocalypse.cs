@@ -634,7 +634,7 @@ sealed class P3ApocalypseAIWater1(BossModule module) : BossComponent(module)
             3 => (10f.Degrees(), 8f),
             _ => (default, default)
         };
-        dir += _config.P3ApocalypseDarkWater1ReferenceDirection.Degrees();
+        dir += (_config.JapaneseOverrides ? -150f : _config.P3ApocalypseDarkWater1ReferenceDirection).Degrees(); // Japanese kills: supports stack north-north-west, DPS south-south-east
         if (state.AssignedGroup == 2)
             dir += 180f.Degrees();
         hints.AddForbiddenZone(new SDInvertedCircle(Arena.Center + range * dir.ToDirection(), 1f), _water.Stacks.Count > 0 ? _water.Stacks.Ref(0).Activation : DateTime.MaxValue);

@@ -3,7 +3,7 @@
 [ConfigDisplay(Order = 0x200, Parent = typeof(DawntrailConfig))]
 public sealed class FRUConfig() : ConfigNode()
 {
-    [PropertyDisplay("Japanese party finder overrides (from Summoner and Bard logs)", tooltip: "Replaces the settings below only where 24 Japanese kills (12 with one Summoner, 12 with one Bard) differ from the defaults. P2 intermission clock spots: MT N, OT S, M1 W, M2 E, H1 SW, H2 NE, R1 NW, R2 SE. P2 Banish after Light Rampant: supports move counter-clockwise to their DPS. Everything else checked (Cyclonic Break, Utopian Sky start, Banish spread spots for R1/R2) already matched the defaults.")]
+    [PropertyDisplay("Japanese party finder overrides (from Summoner and Bard logs)", tooltip: "Replaces the settings below only where 24 Japanese kills (12 with one Summoner, 12 with one Bard) differ from the defaults. P2 intermission clock spots: MT N, OT S, M1 W, M2 E, H1 SW, H2 NE, R1 NW, R2 SE. P2 Banish after Light Rampant: supports move counter-clockwise to their DPS. P1 Fall of Faith: the two groups split west/east (24 of 27 kills) instead of north/south. P3 Apocalypse first Dark Water: supports stack north-north-west and DPS south-south-east (27 kills) instead of west/east. Everything else checked (Cyclonic Break, Utopian Sky start, Banish spread spots, Polarizing Strikes side and bait turn, Akh Morn light parties for R1/R2) already matched the defaults.")]
     public bool JapaneseOverrides = true;
 
     // intermission clock spot (0 = N, clockwise) seen in Japanese kills; which healer and which melee takes which of their two spots follows the usual MT group west / OT group east split

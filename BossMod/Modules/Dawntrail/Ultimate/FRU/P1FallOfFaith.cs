@@ -187,7 +187,7 @@ sealed class P1FallOfFaith(BossModule module) : Components.CastCounter(module, d
     {
         if (order == 0)
             return default;
-        var dir = _config.P1FallOfFaithEW ? 90f.Degrees() : default;
+        var dir = _config.JapaneseOverrides || _config.P1FallOfFaithEW ? 90f.Degrees() : default;
         if (!IsGroupEven(order))
             dir -= 180f.Degrees();
         return dir.ToDirection();
@@ -202,7 +202,7 @@ sealed class P1FallOfFaith(BossModule module) : Components.CastCounter(module, d
     {
         if (order < 5)
             return default;
-        WDir dir = _config.P1FallOfFaithEW ? new(0, -1) : new(1, 0);
+        WDir dir = _config.JapaneseOverrides || _config.P1FallOfFaithEW ? new(0, -1) : new(1, 0);
         return (order is 5 or 8 ? 2 : -2) * dir;
     }
 
