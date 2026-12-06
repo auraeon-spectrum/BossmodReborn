@@ -40,7 +40,7 @@ public sealed class M12S2LindwurmConfig : ConfigNode
     // ============================================================
 
     [PropertyDisplay("Replication 2 strategy")]
-    public Replication2Strategy Rep2Strategy = Replication2Strategy.DN;
+    public Replication2Strategy Rep2Strategy = Replication2Strategy.Ushiko;
 
     // ============================================================
     // Replication 3 — Idyllic Dream
@@ -76,6 +76,7 @@ public sealed class M12S2LindwurmConfig : ConfigNode
         {
             Replication2Strategy.DN => Replication2Effective.FromPreset(Replication2Presets.DN),
             Replication2Strategy.BananaCodex => Replication2Effective.FromPreset(Replication2Presets.BC),
+            Replication2Strategy.Ushiko => Replication2Effective.FromPreset(Replication2Presets.Ushiko),
             _ => Replication2Effective.FromPreset(Replication2Presets.DN)
         };
     }
@@ -96,7 +97,10 @@ public enum Replication2Strategy
     DN,
 
     [PropertyDisplay("Banana Codex (west = north)")]
-    BananaCodex
+    BananaCodex,
+
+    [PropertyDisplay("Ushiko / JP (east = north)")]
+    Ushiko
 }
 
 //
@@ -197,6 +201,23 @@ public readonly struct Replication2Preset(Clockspot relativeNorth, Replication2R
 
 public static class Replication2Presets
 {
+    // Ushiko (Japanese party finder): east (waymark B) treated as north, same role order as Banana Codex.
+    // Clockwise from B: boss tether, stack (3), cone (C), defamation (4), nothing (D), defamation (1), cone (A), stack (2).
+    // In 9 of 9 Japanese kills on FFLogs the boss was standing at the east clock spot when Netherwrath was cast.
+    public static readonly Replication2Preset Ushiko = new(
+        Clockspot.E,
+        [
+            Replication2Role.Boss,
+            Replication2Role.Stack1,
+            Replication2Role.Cone1,
+            Replication2Role.Defam1,
+            Replication2Role.None,
+            Replication2Role.Defam2,
+            Replication2Role.Cone2,
+            Replication2Role.Stack2
+        ]
+    );
+
     // DN — true north
     public static readonly Replication2Preset DN = new(
         Clockspot.N,

@@ -459,7 +459,7 @@ class Replication2HeavySlam : Components.UniformStackSpread
         var playerRole = playerClone.AssignedRole;
         var config = Service.Config.Get<M12S2LindwurmConfig>();
         var eff = config.GetReplication2();
-        var isBCStrat = eff.RelativeNorth == Clockspot.W;
+        var isBCStrat = eff.RelativeNorth != Clockspot.N; // Banana Codex (west) and Ushiko (east) resolve the same way, mirrored
 
         // For BC strat: after Netherwrath resolves, Cone/Stack players bait cones, others take stacks
         if (isBCStrat && _timelessSpite != null && _timelessSpite.NumCasts > 0)
@@ -1123,7 +1123,7 @@ sealed class Replication2TimelessSpite(BossModule module) : Components.UniformSt
         var role = clone.AssignedRole;
         var config = Service.Config.Get<M12S2LindwurmConfig>();
         var eff = config.GetReplication2();
-        var isBCStrat = eff.RelativeNorth == Clockspot.W;
+        var isBCStrat = eff.RelativeNorth != Clockspot.N; // Banana Codex (west) and Ushiko (east) resolve the same way, mirrored
 
         // For BC strat during Netherwrath phase
         if (isBCStrat && _netherwrathActive && _activation != default)
@@ -1160,7 +1160,7 @@ sealed class Replication2TimelessSpite(BossModule module) : Components.UniformSt
             else
             {
                 // All other players (Boss, None, Defam) stand west of boss (outside Nether AOE range)
-                targetPos = bossPos + 5f * 270.Degrees().ToDirection();
+                targetPos = bossPos + 5f * bossCardinal.ToDirection();
             }
 
             var inPosition = pc.Position.InCircle(targetPos, 2f);
