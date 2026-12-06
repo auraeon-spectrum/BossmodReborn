@@ -40,7 +40,26 @@ sealed class MortalSlayer(BossModule module) : Components.GenericAOEs(module)
         PartyRolesConfig.Assignment.OT
     ];
 
-    public override ReadOnlySpan<AOEInstance> ActiveAOEs(int slot, Actor actor) => CollectionsMarshal.AsSpan(_aoes);
+    private static readonly M12SLindwurmConfig _game8Config = Service.Config.Get<M12SLindwurmConfig>();
+    private readonly List<AOEInstance> _aoesExceptOwn = [];
+
+    public override ReadOnlySpan<AOEInstance> ActiveAOEs(int slot, Actor actor)
+    {
+        if (!_game8Config.MortalSlayerGame8)
+        {
+            return CollectionsMarshal.AsSpan(_aoes);
+        }
+        // Game8 order: the circle around yourself is your own bait, so it is not something to run away from
+        _aoesExceptOwn.Clear();
+        foreach (var aoe in _aoes)
+        {
+            if ((aoe.Origin - actor.Position).LengthSq() > 0.01f)
+            {
+                _aoesExceptOwn.Add(aoe);
+            }
+        }
+        return CollectionsMarshal.AsSpan(_aoesExceptOwn);
+    }
 
     public override void OnEventCast(Actor caster, ActorCastEvent spell)
     {
@@ -281,7 +300,7 @@ sealed class MortalSlayer(BossModule module) : Components.GenericAOEs(module)
     {
         base.AddHints(slot, actor, hints);
 
-        if (_purpleSideIsLeft == null)
+        if (_purpleSideIsLeft == null || _game8Config.MortalSlayerGame8) // the Game8 component gives its own order hint
             return;
 
         var currentWave = GetCurrentWaveIndex();
