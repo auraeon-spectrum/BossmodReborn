@@ -1,9 +1,9 @@
 namespace BossMod.Dawntrail.Extreme.Ex3QueenEternal;
 
-// Caster positions at each cast start in 8 Japanese kills; only rows where at least 80% of the kills agree within 4 units.
-// These kills push phase 1 before the ice platform, so there are no rows for it.
+// Where the Summoner stood still (at least 4s within 1.5 units) in Japanese kills on FFLogs, keyed by the enemy cast that had just started.
+// Kept only when the stop shows up in at least 60% of the kills and 80% of those stops lie within 4 units of each other.
+// 6 Summoner kills. Summoners rarely stand still in the same place in this fight, so only two stops qualify.
 sealed class Ex3IdleSpots(BossModule module) : Components.IdleSpots(module,
 [
-    (40972u, 1, 101f, 99f), (40995u, 1, 104.5f, 97f), (40997u, 1, 100f, 93f), (41038u, 1, 100f, 101f), (41011u, 1, 105f, 99.5f),
-    (40988u, 2, 105f, 100f), (40970u, 2, 104.5f, 101f), (41027u, 4, 100.5f, 101f), (41040u, 1, 111f, 101f)
+    (40970u, 1, 110.5f, 95.5f), (41000u, 1, 99f, 95f)
 ]);

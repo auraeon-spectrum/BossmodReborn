@@ -10,13 +10,13 @@ public sealed class Ex5NecronConfig : ConfigNode
     public bool SmiteOfGloomGame8 = true;
 }
 
-// Caster positions at each cast start in 8 Japanese kills; only rows where at least 80% of the kills agree within 4 units.
+// Where the Summoner stood still (at least 4s within 1.5 units) in Japanese kills on FFLogs, keyed by the enemy cast that had just started.
+// Kept only when the stop shows up in at least 60% of the kills and 80% of those stops lie within 4 units of each other.
+// 6 Summoner kills.
 sealed class Ex5IdleSpots(BossModule module) : Components.IdleSpots(module,
 [
-    (44551u, 1, 106f, 109.5f), (44597u, 1, 104.5f, 111f), (44567u, 2, 104.5f, 111f), (44592u, 2, 100f, 100.5f), (44604u, 1, 100f, 100f),
-    (44571u, 1, 101f, 102.5f), (44569u, 1, 104f, 105.5f), (44569u, 2, 105.5f, 104.5f), (44573u, 2, 103.5f, 105.5f), (44569u, 3, 103.5f, 106f),
-    (44572u, 2, 103.5f, 105.5f), (44569u, 5, 100f, 100.5f), (44571u, 3, 100f, 100f), (44575u, 1, 100f, 100.5f), (44579u, 1, 100.5f, 103.5f),
-    (44564u, 1, 105.5f, 97.5f), (44610u, 1, 105.5f, 98f), (45167u, 1, 108f, 98.5f), (44599u, 1, 100.5f, 101f), (44595u, 1, 100f, 105.5f)
+    (0u, 0, 103f, 103f), (44592u, 1, 100.5f, 101.5f), (44556u, 2, 103f, 100f), (44592u, 2, 100.5f, 99f), (44575u, 1, 100f, 100f),
+    (44564u, 1, 105.5f, 98.5f), (45168u, 1, 103f, 90.5f)
 ]);
 
 // 8 Japanese kills: of the caster Addles tied to a raidwide, 6 were on Fear of Death; nothing else more than twice.

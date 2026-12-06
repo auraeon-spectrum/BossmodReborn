@@ -1,16 +1,12 @@
 namespace BossMod.Dawntrail.Ultimate.FRU;
 
-// Caster positions at each cast start in 5 Japanese kills; only rows where at least 80% of the kills agree within 4 units.
-// Covers phases 1 to 4 (up to about 11 minutes); phase 5 has not been read yet.
+// Where the Summoner stood still (at least 4s within 1.5 units) in Japanese kills on FFLogs, keyed by the enemy cast that had just started.
+// Kept only when the stop shows up in at least 60% of the kills and 80% of those stops lie within 4 units of each other.
+// 5 Summoner kills. Whole fight, phases 1 to 5.
 sealed class FRUIdleSpots(BossModule module) : Components.IdleSpots(module,
 [
-    (40148u, 1, 106.5f, 93.5f), (40151u, 1, 108f, 92f), (40163u, 1, 108f, 92f), (40153u, 1, 99f, 105f), (40170u, 2, 100f, 105.5f),
-    (40168u, 2, 100f, 105.5f), (40129u, 1, 100f, 105.5f), (40128u, 1, 102.5f, 97f), (40191u, 1, 102.5f, 97f), (40192u, 1, 102.5f, 97f),
-    (40180u, 1, 102.5f, 97f), (40197u, 1, 102.5f, 97.5f), (40198u, 1, 102.5f, 97.5f), (40198u, 3, 100.5f, 100.5f), (40201u, 1, 100.5f, 100.5f),
-    (40200u, 1, 100.5f, 100.5f), (40220u, 2, 105.5f, 94f), (40258u, 1, 107.5f, 107.5f), (40256u, 1, 107.5f, 107.5f), (40256u, 2, 107.5f, 107.5f),
-    (40258u, 2, 107.5f, 107.5f), (40262u, 2, 107.5f, 107f), (40256u, 3, 107.5f, 107.5f), (40262u, 3, 106.5f, 107.5f), (40258u, 3, 107.5f, 107.5f),
-    (40256u, 4, 107f, 108f), (40258u, 4, 107f, 108f), (40262u, 4, 108f, 107f), (40258u, 5, 108f, 107f), (40262u, 5, 107.5f, 108f),
-    (40258u, 6, 107.5f, 108f), (40262u, 6, 100f, 110f), (40291u, 2, 99.5f, 99.5f), (40286u, 1, 99.5f, 100f), (40282u, 1, 102f, 106.5f),
-    (40290u, 1, 103.5f, 108f), (40269u, 1, 104.5f, 108f), (40270u, 1, 104.5f, 108f), (40296u, 1, 104f, 107.5f), (40283u, 1, 96.5f, 105.5f),
-    (40174u, 2, 99.5f, 102.5f)
+    (40168u, 1, 100.5f, 106f), (40170u, 2, 100f, 105f), (40128u, 1, 103.5f, 97f), (40291u, 2, 100f, 101f), (40286u, 1, 99.5f, 100.5f),
+    (40282u, 1, 102f, 106.5f), (40290u, 1, 102f, 108.5f), (40270u, 1, 103.5f, 108.5f), (40181u, 1, 102.5f, 100f), (40174u, 2, 100f, 100.5f),
+    (40240u, 1, 102f, 102.5f), (40247u, 2, 100f, 99.5f), (40306u, 1, 100.5f, 106.5f), (40318u, 4, 100f, 108.5f), (40326u, 1, 99.5f, 106.5f),
+    (40306u, 3, 100f, 104.5f)
 ]);

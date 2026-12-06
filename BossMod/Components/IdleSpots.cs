@@ -3,7 +3,7 @@ namespace BossMod.Components;
 [ConfigDisplay(Name = "Idle positions (from Japanese logs)", Order = 10)]
 public sealed class IdleSpotsConfig : ConfigNode
 {
-    [PropertyDisplay("Between mechanics, wait where Japanese casters wait (R2 only)", tooltip: "For the R2/D4 slot. Each time an enemy cast starts, AI heads for the place where the caster in Japanese kills on FFLogs was standing when the following cast began, if that place was the same across kills. It is only a preference: any mechanic position or dodge takes priority, and where the logs disagree no idle position is used.")]
+    [PropertyDisplay("Between mechanics, wait where Japanese Summoners stand still (R2 only)", tooltip: "For the R2/D4 slot. Each time an enemy cast starts, AI heads for the place where Summoners in Japanese kills on FFLogs stopped and stood still after that cast, if that place was the same across kills. It is only a preference: any mechanic position or dodge takes priority, and where the logs disagree no idle position is used.")]
     public bool Enabled = true;
 }
 
