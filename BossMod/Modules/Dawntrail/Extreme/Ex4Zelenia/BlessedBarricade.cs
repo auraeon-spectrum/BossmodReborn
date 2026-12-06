@@ -1,4 +1,4 @@
-namespace BossMod.Dawntrail.Extreme.Ex4Zelenia;
+﻿namespace BossMod.Dawntrail.Extreme.Ex4Zelenia;
 
 sealed class RosebloodDrop(BossModule module) : Components.Adds(module, (uint)OID.RosebloodDrop2);
 
@@ -11,7 +11,7 @@ sealed class Towers2(BossModule module) : Components.GenericTowers(module)
         switch (spell.Action.ID)
         {
             case (uint)AID.Explosion2:
-                Towers.Add(new(spell.LocXZ, 3f, 3, 3, forbidden, Module.CastFinishAt(spell)));
+                Towers.Add(new(spell.LocXZ, 3f, 3, 3, forbidden | Ex4Game8.SideMask(Module, spell.LocXZ), Module.CastFinishAt(spell)));
                 break;
             case (uint)AID.SpearpointPush1:
             case (uint)AID.SpearpointPush2:

@@ -1,4 +1,4 @@
-namespace BossMod.Dawntrail.Extreme.Ex4Zelenia;
+﻿namespace BossMod.Dawntrail.Extreme.Ex4Zelenia;
 
 sealed class Towers1(BossModule module) : Components.GenericTowers(module)
 {
@@ -8,7 +8,7 @@ sealed class Towers1(BossModule module) : Components.GenericTowers(module)
     {
         if (spell.Action.ID == (uint)AID.Explosion1)
         {
-            Towers.Add(new(spell.LocXZ, 3f, forbiddenSoakers: forbidden, activation: Module.CastFinishAt(spell)));
+            Towers.Add(new(spell.LocXZ, 3f, forbiddenSoakers: forbidden | Ex4Game8.TowerPairMask(Module, spell.LocXZ), activation: Module.CastFinishAt(spell)));
         }
     }
 
