@@ -1,11 +1,11 @@
-﻿namespace BossMod.Dawntrail.Extreme.Ex7Doomtrain;
+namespace BossMod.Dawntrail.Extreme.Ex7Doomtrain;
 
 sealed class Ex7DoomtrainStates : StateMachineBuilder
 {
     public Ex7DoomtrainStates(BossModule module) : base(module)
     {
         var aether = Module.Enemies((uint)OID.Aether);
-        SimplePhase(default, Phase1, "Cars 1-3 + intermission").ActivateOnEnter<Ex7IdleSpotsJP>()
+        SimplePhase(default, Phase1, "Cars 1-3 + intermission").ActivateOnEnter<Ex7IdleSpotsJP>().ActivateOnEnter<DoomtrainGame8>()
             .ActivateOnEnter<ArenaChanges>()
             .Raw.Update = () =>
             {

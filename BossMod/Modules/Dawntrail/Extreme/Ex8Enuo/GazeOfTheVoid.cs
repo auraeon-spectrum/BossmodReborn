@@ -89,7 +89,29 @@ sealed class GazeOfTheVoidSoaks(BossModule module) : BossComponent(module)
     }
 
     private bool CanSoak(int slot, Actor actor, in Orb orb)
-        => orb.Imminent && orb.Big == (actor.Role == Role.Tank) && (slot >= _vuln.Length || _vuln[slot] < WorldState.CurrentTime);
+        => orb.Imminent && orb.Big == (actor.Role == Role.Tank) && (slot >= _vuln.Length || _vuln[slot] < WorldState.CurrentTime) && Game8Allows(slot, orb);
+
+    private static readonly Ex8EnuoConfig _config = Service.Config.Get<Ex8EnuoConfig>();
+    private static readonly PartyRolesConfig _roles = Service.Config.Get<PartyRolesConfig>();
+
+    // Game8: the small orbs are shared in fixed pairs, counted clockwise from the tanks' big orb - the two melee take the next one, the two ranged the
+    // opposite one and the two healers the last one, first in the fast set and then the same place in the slow set.
+    // 15 kills: melee pair a quarter turn clockwise of the big orb, healer pair a quarter turn the other way, Summoner with the physical ranged opposite it.
+    private bool Game8Allows(int slot, in Orb orb)
+    {
+        if (!_config.Game8Assignments || orb.Big || orb.ClockOrder < 0 || slot < 0 || slot >= PartyState.MaxPartySize)
+        {
+            return true;
+        }
+        var want = _roles[Raid.Members[slot].ContentId] switch
+        {
+            PartyRolesConfig.Assignment.M1 or PartyRolesConfig.Assignment.M2 => 1,
+            PartyRolesConfig.Assignment.R1 or PartyRolesConfig.Assignment.R2 => 2,
+            PartyRolesConfig.Assignment.H1 or PartyRolesConfig.Assignment.H2 => 3,
+            _ => -1
+        };
+        return want < 0 || orb.ClockOrder == want;
+    }
 
     public override void OnEventCast(Actor caster, ActorCastEvent spell)
     {

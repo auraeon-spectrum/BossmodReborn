@@ -40,7 +40,7 @@ sealed class Shock(BossModule module) : Components.GenericTowers(module)
     {
         if (spell.Action.ID == (uint)AID.Shock)
         {
-            Towers.Add(new(spell.LocXZ, 3f, forbiddenSoakers: forbidden, activation: Module.CastFinishAt(spell)));
+            Towers.Add(new(spell.LocXZ, 3f, forbiddenSoakers: forbidden | Ex5Game8.GrandCrossTowerMask(Module, spell.LocXZ), activation: Module.CastFinishAt(spell)));
         }
     }
 
@@ -62,7 +62,7 @@ sealed class Shock(BossModule module) : Components.GenericTowers(module)
             var towers = CollectionsMarshal.AsSpan(Towers);
             for (var i = 0; i < count; ++i)
             {
-                towers[i].ForbiddenSoakers = forbidden;
+                towers[i].ForbiddenSoakers = forbidden | Ex5Game8.GrandCrossTowerMask(Module, towers[i].Position);
             }
         }
     }

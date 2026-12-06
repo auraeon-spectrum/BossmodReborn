@@ -74,6 +74,7 @@ sealed class MassMacabre(BossModule module) : Components.GenericTowers(module)
             {
                 ++numAdded;
                 AddTower(pos, minSoakers, index, 23d);
+                Towers.Ref(Towers.Count - 1).ForbiddenSoakers = forbidden | Ex5Game8.MassMacabreRouteMask(Module, index);
             }
         }
         else if (state == 0x00080004u)
@@ -138,7 +139,7 @@ sealed class MassMacabre(BossModule module) : Components.GenericTowers(module)
         for (var i = 0; i < count; ++i)
         {
             ref var tower = ref towers[i];
-            tower.ForbiddenSoakers = forbidden;
+            tower.ForbiddenSoakers = forbidden | Ex5Game8.MassMacabreRouteMask(Module, tower.ActorID);
         }
     }
 }

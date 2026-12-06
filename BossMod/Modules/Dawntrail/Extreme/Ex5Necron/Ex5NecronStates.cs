@@ -18,7 +18,7 @@ sealed class Ex5NecronStates : StateMachineBuilder
             return doom?.NumDooms > 0 && module.PrimaryActor.IsTargetable;
         }
         SimplePhase(default, Phase1, "P1")
-            .ActivateOnEnter<Intermission>().ActivateOnEnter<Ex5IdleSpotsJP>().ActivateOnEnter<Ex5AutoAddle>().ActivateOnEnter<ShockwaveGame8>().ActivateOnEnter<TheEndsEmbraceGame8>()
+            .ActivateOnEnter<Intermission>().ActivateOnEnter<Ex5IdleSpotsJP>().ActivateOnEnter<Ex5AutoAddle>().ActivateOnEnter<ShockwaveGame8>().ActivateOnEnter<TheEndsEmbraceGame8>().ActivateOnEnter<FearOfDeathGame8>()
             .Raw.Update = () => module.PrimaryActor.IsDead || IntermissionStarted();
         SimplePhase(1u, Intermission, "P2")
             .Raw.Update = () => module.PrimaryActor.IsDead || TrackDoom();
@@ -178,6 +178,7 @@ sealed class Ex5NecronStates : StateMachineBuilder
             .ActivateOnEnter<GrandCrossBait>();
         ComponentCondition<Shock>(id + 0x30u, 1f, static comp => comp.Towers.Count != 0, "Spreads + Towers 1 appear")
             .ActivateOnEnter<GrandCrossSpread>()
+            .ActivateOnEnter<GrandCrossGame8>()
             .ActivateOnEnter<Shock>();
         ComponentCondition<GrandCrossBait>(id + 0x40u, 1f, static comp => comp.NumCasts != 0, "Baited circle AOEs 2")
             .ExecOnEnter<GrandCrossBait>(static comp => comp.NumCasts = 0);
@@ -191,6 +192,7 @@ sealed class Ex5NecronStates : StateMachineBuilder
             .DeactivateOnExit<GrandCrossRect>();
         ComponentCondition<Shock>(id + 0xC0u, 1.2f, static comp => comp.Towers.Count == 0, "Spreads + Towers 2 resolve")
             .DeactivateOnExit<GrandCrossSpread>()
+            .DeactivateOnExit<GrandCrossGame8>()
             .DeactivateOnExit<Shock>();
         ComponentCondition<GrandCrossBait>(id + 0xD0u, 7.1f, static comp => comp.NumCasts != 0, "Baited circle AOEs 3")
             .ActivateOnEnter<GrandCrossProx>()

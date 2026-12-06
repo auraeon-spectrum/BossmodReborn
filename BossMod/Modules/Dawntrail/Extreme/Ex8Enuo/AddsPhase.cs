@@ -16,6 +16,27 @@ sealed class EmptyShadowTower(BossModule module) : Components.CastTowers(module,
 {
     private BitMask badsoakers;
 
+    // Game8: healers and ranged take the west side of the add phase, tanks and melee the east side
+    // (towers and cones in 15 kills: healers west 60/60, tanks east 60/60, melee east 56/57, physical ranged west 28/28, Summoner west 26/30)
+    private BitMask Game8Side(WPos tower)
+    {
+        BitMask mask = default;
+        if (!Service.Config.Get<Ex8EnuoConfig>().Game8Assignments || MathF.Abs(tower.X - Arena.Center.X) < 1f)
+        {
+            return mask;
+        }
+        var west = tower.X < Arena.Center.X;
+        foreach (var (slot, member) in Raid.WithSlot(true, true, true))
+        {
+            var wantsWest = member.Role is Role.Healer or Role.Ranged;
+            if (wantsWest != west)
+            {
+                mask.Set(slot);
+            }
+        }
+        return mask;
+    }
+
     public override void OnEventIcon(Actor actor, uint iconID, ulong targetID)
     {
         if (iconID == (uint)IconID.VoidTurbulanceCone)
@@ -35,7 +56,7 @@ sealed class EmptyShadowTower(BossModule module) : Components.CastTowers(module,
     {
         if (spell.Action.ID == WatchedAction)
         {
-            Towers.Add(new(spell.LocXZ, Radius, MinSoakers, MaxSoakers, activation: Module.CastFinishAt(spell), actorID: caster.InstanceID, forbiddenSoakers: badsoakers));
+            Towers.Add(new(spell.LocXZ, Radius, MinSoakers, MaxSoakers, activation: Module.CastFinishAt(spell), actorID: caster.InstanceID, forbiddenSoakers: badsoakers | Game8Side(spell.LocXZ)));
         }
     }
 }

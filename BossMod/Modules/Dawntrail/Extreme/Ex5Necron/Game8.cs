@@ -14,6 +14,12 @@ public sealed class Ex5NecronConfig : ConfigNode
 
     [PropertyDisplay("The End's Embrace: Game8 spread spots for the two ranged", tooltip: "Ranged take the inner south spots: R1 about (95, 104.5), R2 about (106, 106). Tanks and melee were north, healers on the outside south in the Japanese kills checked. Also used by AI.")]
     public bool TheEndsEmbraceGame8 = true;
+
+    [PropertyDisplay("Grand Cross: Game8 pairs", tooltip: "Each pair has two base directions: MT+D1 north-west/north, ST+D2 north-east/east, H2+D4 south-east/south, H1+D3 south-west/west. Whoever has no marker takes the tower in front of the pair; whoever has the marker stands on the pair's other direction at the edge. Also used by AI. Needs party roles to be assigned.")]
+    public bool GrandCrossGame8 = true;
+
+    [PropertyDisplay("Fear of Death: Game8 spots for the two ranged", tooltip: "Both ranged spread on the south side while the pools and hands appear: R1 about (95.7, 111), R2 about (104, 110.5). Also used by AI.")]
+    public bool FearOfDeathGame8 = true;
 }
 
 // Where the Summoner stood still (at least 4s within 1.5 units) in Japanese kills on FFLogs, keyed by the enemy cast that had just started.
@@ -313,6 +319,205 @@ sealed class TheEndsEmbraceGame8(BossModule module) : BossComponent(module)
         if (Spot(_roles[Raid.Members[pcSlot].ContentId], pc) is WPos spot)
         {
             Arena.ZoneCircleOutline(spot, 1.5f, Colors.Safe);
+        }
+    }
+}
+
+// Shared helpers for the Game8 (Lucrezia) macro of Extreme Necron: game8.jp/ff14/709448
+static class Ex5Game8
+{
+    public static readonly Ex5NecronConfig Config = Service.Config.Get<Ex5NecronConfig>();
+    public static readonly PartyRolesConfig Roles = Service.Config.Get<PartyRolesConfig>();
+
+    // Grand Cross pairs and their two base directions (compass degrees): MT+D1 NW/N, ST+D2 NE/E, H2+D4 SE/S, H1+D3 SW/W
+    public static (float diagonal, float cardinal)? GrandCrossBase(PartyRolesConfig.Assignment a) => a switch
+    {
+        PartyRolesConfig.Assignment.MT or PartyRolesConfig.Assignment.M1 => (315f, 0f),
+        PartyRolesConfig.Assignment.OT or PartyRolesConfig.Assignment.M2 => (45f, 90f),
+        PartyRolesConfig.Assignment.H2 or PartyRolesConfig.Assignment.R2 => (135f, 180f),
+        PartyRolesConfig.Assignment.H1 or PartyRolesConfig.Assignment.R1 => (225f, 270f),
+        _ => null
+    };
+
+    public static float Compass(WPos p, WPos center) => (180f - Angle.FromDirection(p - center).Deg + 360f) % 360f;
+
+    private static bool SameSector(float towerCompass, (float diagonal, float cardinal) b)
+    {
+        static float Diff(float x, float y) => MathF.Abs((x - y + 540f) % 360f - 180f);
+        return Diff(towerCompass, b.diagonal) < 20f || Diff(towerCompass, b.cardinal) < 20f;
+    }
+
+    // everyone who does not belong to the pair this tower stands in front of; empty if the option is off or roles are not set up
+    public static BitMask GrandCrossTowerMask(BossModule module, WPos tower)
+    {
+        BitMask mask = default;
+        if (!Config.GrandCrossGame8)
+        {
+            return mask;
+        }
+        var assignments = Roles.AssignmentsPerSlot(module.WorldState.Party);
+        if (assignments.Length != 8)
+        {
+            return mask;
+        }
+        var compass = Compass(tower, module.Center);
+        var owners = 0;
+        for (var i = 0; i < 8; ++i)
+        {
+            if (GrandCrossBase(assignments[i]) is { } b && SameSector(compass, b))
+            {
+                ++owners;
+            }
+            else
+            {
+                mask.Set(i);
+            }
+        }
+        return owners == 2 ? mask : default;
+    }
+
+    // Mass Macabre route of the two ranged (D3+D4: second, third, eighth and tenth tower of the macro). In the three slow kills that reached them the
+    // Summoner went south tower -> (85, 97) -> (91, 112) -> (109, 112). Only the ranged are restricted, because which of the other small towers is the
+    // macro's fourth, fifth and sixth cannot be told from the logs.
+    public static BitMask MassMacabreRouteMask(BossModule module, ulong towerIndex)
+    {
+        BitMask mask = default;
+        if (!Config.MassMacabreGame8 || towerIndex is 0x1Cul or 0x21ul)
+        {
+            return mask;
+        }
+        var assignments = Roles.AssignmentsPerSlot(module.WorldState.Party);
+        if (assignments.Length != 8)
+        {
+            return mask;
+        }
+        for (var i = 0; i < 8; ++i)
+        {
+            var ranged = assignments[i] is PartyRolesConfig.Assignment.R1 or PartyRolesConfig.Assignment.R2;
+            var forbidden = towerIndex switch
+            {
+                0x1Dul => !ranged, // (85, 97): the two ranged only
+                0x22ul or 0x23ul => false, // (91, 112) and (109, 112): ranged plus one healer
+                _ => ranged
+            };
+            if (forbidden)
+            {
+                mask.Set(i);
+            }
+        }
+        return mask;
+    }
+}
+
+// Grand Cross: the four players with a spread marker stand on the other base direction of their pair, at the edge, while the partner takes the tower.
+// 15 kills: Summoner with the tower stood S 8 / SE 2 (round 1) and SE 10 / S 6 (round 2); with the marker SE 10, S 4, E 4 (round 1) and S 8, SE 2 (round 2).
+sealed class GrandCrossGame8(BossModule module) : BossComponent(module)
+{
+    private BitMask _marked;
+    private bool? _towersDiagonal;
+
+    public override void OnEventIcon(Actor actor, uint iconID, ulong targetID)
+    {
+        if (iconID == (uint)IconID.GrandCross && Raid.FindSlot(actor.InstanceID) is var slot && slot >= 0)
+        {
+            _marked.Set(slot);
+        }
+    }
+
+    public override void OnCastStarted(Actor caster, ActorCastInfo spell)
+    {
+        if (spell.Action.ID == (uint)AID.Shock)
+        {
+            var compass = Ex5Game8.Compass(spell.LocXZ, Arena.Center);
+            _towersDiagonal = MathF.Abs((compass % 90f) - 45f) < 20f;
+        }
+    }
+
+    public override void OnCastFinished(Actor caster, ActorCastInfo spell)
+    {
+        if (spell.Action.ID == (uint)AID.Shock)
+        {
+            _marked = default;
+            _towersDiagonal = null;
+        }
+    }
+
+    private WPos? Spot(int slot, PartyRolesConfig.Assignment a)
+    {
+        if (!Ex5Game8.Config.GrandCrossGame8 || _towersDiagonal == null || !_marked[slot] || Ex5Game8.GrandCrossBase(a) is not { } b)
+        {
+            return null;
+        }
+        var compass = _towersDiagonal.Value ? b.cardinal : b.diagonal;
+        return Arena.Center + 7.5f * (180f - compass).Degrees().ToDirection();
+    }
+
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        if (Spot(slot, assignment) is WPos spot)
+        {
+            hints.GoalZones.Add(AIHints.GoalProximity(spot, 30f, 20f));
+        }
+    }
+
+    public override void DrawArenaForeground(int pcSlot, Actor pc)
+    {
+        if (Spot(pcSlot, Ex5Game8.Roles[Raid.Members[pcSlot].ContentId]) is WPos spot)
+        {
+            Arena.ZoneCircleOutline(spot, 1f, Colors.Safe);
+        }
+    }
+}
+
+// Fear of Death: everyone spreads loosely on their own side while the pools and hands appear. Both ranged stand south:
+// physical ranged around (95.7, 111) 30/56 within 3, Summoner around (104, 110.5) 26/30 south or south-east.
+sealed class FearOfDeathGame8(BossModule module) : BossComponent(module)
+{
+    private DateTime _until;
+    private bool _active => WorldState.CurrentTime < _until;
+
+    public override bool KeepOnPhaseChange => true;
+
+    public override void OnCastStarted(Actor caster, ActorCastInfo spell)
+    {
+        if (spell.Action.ID == (uint)AID.FearOfDeath)
+        {
+            _until = WorldState.FutureTime(18d); // raidwide 5 s, pools, then the hands lock on about 10 s later
+        }
+        else if (spell.Action.ID == (uint)AID.ChokingGraspAOE1)
+        {
+            _until = default; // the hands have picked their targets
+        }
+    }
+
+    public override void OnEventCast(Actor caster, ActorCastEvent spell)
+    {
+        if (spell.Action.ID == (uint)AID.ChokingGraspBait)
+        {
+            _until = default;
+        }
+    }
+
+    private WPos? Spot(PartyRolesConfig.Assignment a) => !_active || !Ex5Game8.Config.FearOfDeathGame8 ? null : a switch
+    {
+        PartyRolesConfig.Assignment.R1 => new WPos(95.7f, 111f),
+        PartyRolesConfig.Assignment.R2 => new WPos(104f, 110.5f),
+        _ => null
+    };
+
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        if (Spot(assignment) is WPos spot)
+        {
+            hints.GoalZones.Add(AIHints.GoalProximity(spot, 30f, 20f));
+        }
+    }
+
+    public override void DrawArenaForeground(int pcSlot, Actor pc)
+    {
+        if (Spot(Ex5Game8.Roles[Raid.Members[pcSlot].ContentId]) is WPos spot)
+        {
+            Arena.ZoneCircleOutline(spot, 1f, Colors.Safe);
         }
     }
 }
