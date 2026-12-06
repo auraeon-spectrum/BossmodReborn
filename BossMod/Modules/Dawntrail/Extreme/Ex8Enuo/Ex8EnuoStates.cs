@@ -7,7 +7,7 @@ sealed class Ex8EnuoStates : StateMachineBuilder
     {
         _module = module;
         SimplePhase(default, Phase1, "P1")
-            .ActivateOnEnter<ArenaChanges>()
+            .ActivateOnEnter<ArenaChanges>().ActivateOnEnter<Ex8IdleSpots>().ActivateOnEnter<Ex8AutoAddle>()
             .ActivateOnEnter<Meteorain>()
             .ActivateOnEnter<NaughtGrowsWildCharge>()
             .ActivateOnEnter<NaughtGrowsDonut>()
