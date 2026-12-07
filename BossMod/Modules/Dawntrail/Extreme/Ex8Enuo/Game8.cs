@@ -160,3 +160,135 @@ sealed class EnuoGame8(BossModule module) : BossComponent(module)
         }
     }
 }
+
+// Naught Hunts (the chase). Game8: the first targets circle clockwise, the next targets counterclockwise on the far side, the middle is safe for everyone else.
+// 15 Japanese kills: first targets clockwise 59/60 at about 15 from the middle; the players the voids jump to wait 135 degrees counterclockwise of the player
+// they take over from (43/59, 90 degrees in 14) and run counterclockwise 58/60; everyone else within 6 of the middle. The stock component only avoids the circles.
+sealed class NaughtHuntsGame8(BossModule module) : BossComponent(module)
+{
+    private readonly Ex8EnuoConfig _config = Service.Config.Get<Ex8EnuoConfig>();
+    private BitMask _first;   // chased now, clockwise
+    private BitMask _second;  // announced by the jump tether, then chased counterclockwise
+    private readonly Actor?[] _takesOverFrom = new Actor?[PartyState.MaxPartySize];
+    private bool _secondRunning;
+    private DateTime _groupAt;
+    private DateTime _until;
+
+    public override void OnTethered(Actor source, in ActorTetherInfo tether)
+    {
+        var now = WorldState.CurrentTime;
+        if (tether.ID == (uint)TetherID.NaughtHuntFirst)
+        {
+            var slot = Raid.FindSlot(tether.Target);
+            if (slot < 0)
+            {
+                return;
+            }
+            if (_second[slot])
+            {
+                // the void has jumped to the announced players
+                _secondRunning = true;
+                _first = default;
+                _until = now.AddSeconds(12d);
+            }
+            else
+            {
+                if ((now - _groupAt).TotalSeconds > 3d)
+                {
+                    _first = default;
+                    _second = default;
+                    _secondRunning = false;
+                }
+                _first.Set(slot);
+                _until = now.AddSeconds(18d);
+            }
+            _groupAt = now;
+        }
+        else if (tether.ID == (uint)TetherID.NaughtHuntJump)
+        {
+            var next = Raid.FindSlot(tether.Target);
+            if (next >= 0)
+            {
+                _second.Set(next);
+                _takesOverFrom[next] = source;
+                if (_until < now.AddSeconds(18d))
+                {
+                    _until = now.AddSeconds(18d);
+                }
+            }
+        }
+    }
+
+    public override void Update()
+    {
+        if ((_first.Any() || _second.Any()) && WorldState.CurrentTime > _until)
+        {
+            _first = default;
+            _second = default;
+            _secondRunning = false;
+        }
+    }
+
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        if (!_config.Game8Assignments || _first.None() && _second.None())
+        {
+            return;
+        }
+        var c = Arena.Center;
+        if (Spot(slot, actor) is { } spot)
+        {
+            hints.AddForbiddenZone(new SDInvertedCircle(spot, 2f));
+        }
+        else
+        {
+            hints.GoalZones.Add(AIHints.GoalProximity(c, 30f, 20f));
+        }
+    }
+
+    public override void DrawArenaForeground(int pcSlot, Actor pc)
+    {
+        if (_config.Game8Assignments && (_first.Any() || _second.Any()) && Spot(pcSlot, pc) is { } spot)
+        {
+            Arena.ZoneCircleOutline(spot, 2f, Colors.Safe);
+        }
+    }
+
+    private WPos? Spot(int slot, Actor actor)
+    {
+        var c = Arena.Center;
+        var off = actor.Position - c;
+        var r = off.Length();
+        if (_first[slot] || _second[slot] && _secondRunning)
+        {
+            // run the ring: aim 35 degrees ahead at 15 from the middle (a clockwise run is a falling angle here)
+            var clockwise = _first[slot];
+            Angle cur;
+            if (r > 2f)
+            {
+                cur = Angle.FromDirection(off);
+            }
+            else
+            {
+                // in the middle: go away from the other chased player, north-east if they are in the middle too
+                cur = 135f.Degrees();
+                foreach (var (s, p) in Raid.WithSlot(false, true, true))
+                {
+                    if (s != slot && (_first[s] || _second[s]) && (p.Position - c).LengthSq() > 9f)
+                    {
+                        cur = Angle.FromDirection(c - p.Position);
+                        break;
+                    }
+                }
+            }
+            var lead = r < 8f ? cur : cur + (clockwise ? -35f : 35f).Degrees();
+            return c + 15f * lead.ToDirection();
+        }
+        if (_second[slot] && _takesOverFrom[slot] is { } first && (first.Position - c).LengthSq() > 16f)
+        {
+            // announced as the next target: wait 135 degrees counterclockwise of the player being chased now
+            return c + 14f * (Angle.FromDirection(first.Position - c) + 135f.Degrees()).ToDirection();
+        }
+        return null;
+    }
+}

@@ -57,6 +57,7 @@ sealed class Ex8EnuoStates : StateMachineBuilder
             .ActivateOnEnter<PassageOfNaught>()
             .ActivateOnEnter<NaughtHunts>()
             .ActivateOnEnter<NaughtHuntsJumps>()
+            .ActivateOnEnter<NaughtHuntsGame8>()
             .ActivateOnEnter<ShroudedHoly>()
             .ActivateOnEnter<DimensionZero>()
             .ActivateOnEnter<VacuumAOE>()
