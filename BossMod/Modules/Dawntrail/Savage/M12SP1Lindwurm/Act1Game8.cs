@@ -6,7 +6,7 @@ namespace BossMod.Dawntrail.Savage.M12SLindwurm;
 // (safe side west/east and tank+healer/DPS spread were all seen; the spots were the same in every kill once mirrored).
 //   spread, north to south: MT/M1 (4, 86.5)  OT/M2 (10, 95.5)  H1/R1 (13, 105)  H2/R2 (7, 113)
 //   stack, along the north edge: MT/M1 (13.5, 86)  OT/M2 (15.5, 86)  H1/R1 (18.5, 86)  H2/R2 (17, 88.8)
-// Facing is not handled here: turn so that your own cone points away from the party.
+// Facing is handled by DirectedGrotesquerieAct1, which turns the character until its own cone crosses no party member.
 sealed class Act1Game8(BossModule module) : BossComponent(module)
 {
     private static readonly WDir[] _spread = [new(4f, 86.5f), new(10f, 95.5f), new(13f, 105f), new(7f, 113f)];

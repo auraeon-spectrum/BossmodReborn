@@ -188,6 +188,48 @@ sealed class DirectedGrotesquerieAct1(BossModule module) : Components.GenericBai
         }
     }
 
+    // The cone leaves at a fixed offset from the way the player faces (forward, right, back or left). Forbid every facing that would
+    // lay it across a party member, so the facing logic (the same one that turns away from gazes) turns the character until the cone
+    // hits nobody. Same approach as the stock Replication 2 cones in phase 2.
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        base.AddAIHints(slot, actor, assignment, hints);
+        var count = _pending.Count;
+        for (var i = 0; i < count; ++i)
+        {
+            var pending = _pending[i];
+            if (pending.Actor != actor)
+            {
+                continue;
+            }
+            var status = actor.FindStatus((uint)SID.DirectedGrotesquerie);
+            if (status == null)
+            {
+                return;
+            }
+            var offset = ((pending.DirectionExtra - ForwardDir) * -90f).Degrees();
+            var forbidden = new ArcList(actor.Position, 60f);
+            var raid = Raid.WithoutSlot(true, true, true);
+            var rlen = raid.Length;
+            for (var j = 0; j < rlen; ++j)
+            {
+                var ally = raid[j];
+                if (ally != actor)
+                {
+                    forbidden.ForbidInfiniteCone(actor.Position, actor.AngleTo(ally) - offset, 28f.Degrees());
+                }
+            }
+            var segments = forbidden.Forbidden.Segments;
+            var slen = segments.Count;
+            for (var j = 0; j < slen; ++j)
+            {
+                var (from, to) = segments[j];
+                hints.ForbiddenDirections.Add((((to + from) * 0.5f).Radians(), ((to - from) * 0.5f).Radians(), status.Value.ExpireAt));
+            }
+            return;
+        }
+    }
+
     public override void AddHints(int slot, Actor actor, TextHints hints)
     {
         base.AddHints(slot, actor, hints);
