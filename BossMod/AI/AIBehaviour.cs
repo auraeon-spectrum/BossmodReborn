@@ -32,6 +32,7 @@ sealed class AIBehaviour(AIController ctrl, RotationModuleManager autorot, Prese
     private DateTime _freezeCircleStart;
     private DateTime _freezeCircleLast;
     private float _freezeCircleSign = 1f;
+    private const float FreezeCircleRadius = 1f; // the circle is about the size of a letter waymark
 
     private bool cancel; // used to cancel autorotation AI preset during async
 
@@ -256,7 +257,7 @@ sealed class AIBehaviour(AIController ctrl, RotationModuleManager autorot, Prese
 
         if (hints.ImminentSpecialMode.mode == AIHints.SpecialMode.Freezing && hints.ImminentSpecialMode.activation <= WorldState.FutureTime(2.1d))
         {
-            // "keep moving" mechanics: run a very small circle (radius about 1.2 at running speed, one lap in 1.3 s).
+            // "keep moving" mechanics: run a very small circle about the size of a letter waymark (radius 1, one lap in about a second).
             // The old code picked a new random direction every frame, which barely moved the character and could drift anywhere.
             var freezeNow = WorldState.CurrentTime;
             if ((freezeNow - _freezeCircleLast).TotalSeconds > 1d)
@@ -265,7 +266,7 @@ sealed class AIBehaviour(AIController ctrl, RotationModuleManager autorot, Prese
                 _freezeCircleSign = random.Next(2) == 0 ? 1f : -1f;
             }
             _freezeCircleLast = freezeNow;
-            var freezeTurn = _freezeCircleSign * 5f * (float)(freezeNow - _freezeCircleStart).TotalSeconds;
+            var freezeTurn = _freezeCircleSign * MathF.Max(1f, WorldState.Client.MoveSpeed) / FreezeCircleRadius * (float)(freezeNow - _freezeCircleStart).TotalSeconds;
             hints.ForcedMovement = new Vector3(MathF.Sin(freezeTurn), 0f, MathF.Cos(freezeTurn));
             return new() { LeewaySeconds = float.MaxValue };
         }
