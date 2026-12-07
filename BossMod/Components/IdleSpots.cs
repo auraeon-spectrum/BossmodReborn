@@ -83,6 +83,11 @@ public class IdleSpotsTimed : BossComponent
     private int _start;
     private int _count;
     private DateTime _since;
+    private WPos? _held;
+
+    private const float Step = 2.5f;      // sampling step of the tables
+    private const float MaxLead = 20f;    // how far ahead along a movement the target may run
+    private const float Deadband = 2f;    // target shifts smaller than this are not worth a step
 
     public IdleSpotsTimed(BossModule module, (uint aid, int occurrence, float dt, float x, float z)[] table, PartyRolesConfig.Assignment slotFor = PartyRolesConfig.Assignment.R2) : base(module)
     {
@@ -110,23 +115,46 @@ public class IdleSpotsTimed : BossComponent
     // party slot the table is for; Unassigned switches the table off
     protected virtual PartyRolesConfig.Assignment Slot => _slotFor;
 
+    // The character only runs at full speed, so chasing every sample would turn a slow drift in the logs into step-stop-step.
+    // Instead: rows that follow one another without a pause are one movement; head straight for the row up to MaxLead further
+    // along it (a short repositioning becomes one run to its end, a long run stays a chase from sample to sample, which is
+    // fluid at run speed), and ignore shifts under Deadband.
     public WPos? CurrentSpot()
     {
         if (_count == 0)
         {
-            return null;
+            return _held = null;
         }
         var elapsed = (float)(WorldState.CurrentTime - _since).TotalSeconds;
-        var best = -1;
-        for (var i = _start; i < _start + _count && _table[i].dt <= elapsed; ++i)
+        var end = _start + _count;
+        var i = -1;
+        for (var k = _start; k < end && _table[k].dt <= elapsed; ++k)
         {
-            best = i;
+            i = k;
         }
-        if (best < 0 || float.IsNaN(_table[best].x))
+        if (i < 0 || float.IsNaN(_table[i].x))
         {
-            return null;
+            return _held = null;
         }
-        return new(_table[best].x, _table[best].z);
+        var path = 0f;
+        while (i + 1 < end && !float.IsNaN(_table[i + 1].x) && _table[i + 1].dt - _table[i].dt <= Step + 0.01f)
+        {
+            var dx = _table[i + 1].x - _table[i].x;
+            var dz = _table[i + 1].z - _table[i].z;
+            var d = MathF.Sqrt(dx * dx + dz * dz);
+            if (path + d > MaxLead)
+            {
+                break;
+            }
+            path += d;
+            ++i;
+        }
+        var target = new WPos(_table[i].x, _table[i].z);
+        if (_held == null || (target - _held.Value).LengthSq() >= Deadband * Deadband)
+        {
+            _held = target;
+        }
+        return _held;
     }
 
     public override void OnCastStarted(Actor caster, ActorCastInfo spell)
