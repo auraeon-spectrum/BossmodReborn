@@ -27,6 +27,7 @@ sealed class CruelCoil(BossModule module) : BossComponent(module)
     private DateTime _gapShownAt;
     private const double TetherReaction = 0.8d; // 60 Japanese kills: a pair starts to separate 0.7-1.0s after its tether appears
     private const double GapReaction = 0.4d;    // and nobody can head for a gap that is not on screen yet
+    private const double AlphaReturn = 1d;      // the alpha end is back inside the ring this long before the coil turns
 
     public override void OnStatusGain(Actor actor, ref ActorStatus status)
     {
@@ -169,8 +170,12 @@ sealed class CruelCoil(BossModule module) : BossComponent(module)
             }
             else
             {
+                // The tether normally resolves 2.3-3.2s after it appears, about a second before the coil turns. If it has not by then
+                // (own pull 22:59: the partner stayed 5 away, it resolved after 4.0s, the same moment the coil turned, and the alpha end
+                // died standing in the gap), the gap is given up: nothing in the ring survives the turn.
+                var turning = _nextSplit != default && now >= _nextSplit.AddSeconds(-AlphaReturn);
                 var spot = _hasUnbreakableAlpha[slot]
-                    ? Arena.Center + 12f * (_knownDir + 180f.Degrees()).ToDirection()
+                    ? Arena.Center + (turning ? 7.4f : 11.2f) * (_knownDir + 180f.Degrees()).ToDirection()
                     : Arena.Center + _oppositeTowerOffset * _knownDir.ToDirection();
                 hints.AddGoalSpot(spot, 1f);
             }

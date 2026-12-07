@@ -19,7 +19,9 @@ sealed class GrotesquerieAct2(BossModule module) : Components.GenericTowers(modu
     // When the movement logic may head for the own tower. The towers show up long before they are due and carry no time, so the
     // stock hints walked to them at once: first and second in line ran out to their outer tower about 9s before their tether and
     // 25s before the soak (own pull 2026-12-07 17:44: 15.5 from the partner when the tether formed, it never resolved).
-    // Timeline, T = the moment the "in line" debuff runs out and the tether appears (own recordings and 60 Japanese kills):
+    // Timeline, T = the moment Bonds of Flesh runs out and the tether appears (own recordings and 60 Japanese kills). Bonds of Flesh lasts
+    // 26s for first in line, 31s for second, 36s for third; the "in line" status itself has no timer (duration 0), which is what this gate
+    // read at first, so it never held anyone back (own pull 22:59: first in line walked 10 out at +18s, before the coil had even formed).
     //   third and fourth in line soak first, at T-4.3 to T-2.6, then stand in the middle for the tether;
     //   first and second in line stand in the middle until T, resolve the tether (about 3s), then soak at T+16 or later.
     private readonly DateTime[] _lineExpire = new DateTime[8];
@@ -41,6 +43,13 @@ sealed class GrotesquerieAct2(BossModule module) : Components.GenericTowers(modu
         else if (status.ID == (uint)SID.BondsOfFleshBeta)
             _alphaBeta[slot] = 0;
 
+        if (status.ID is (uint)SID.BondsOfFleshAlpha or (uint)SID.BondsOfFleshBeta)
+        {
+            _lineExpire[slot] = status.ExpireAt;
+            _tetherSeen[slot] = false;
+            _tetherGoneAt[slot] = default;
+        }
+
         // got X in line
         if (status.ID == (uint)SID.FirstInLine)
             _position[slot] = 1;
@@ -51,13 +60,7 @@ sealed class GrotesquerieAct2(BossModule module) : Components.GenericTowers(modu
         else if (status.ID == (uint)SID.FourthInLine)
             _position[slot] = 4;
 
-        if (status.ID is (uint)SID.FirstInLine or (uint)SID.SecondInLine or (uint)SID.ThirdInLine or (uint)SID.FourthInLine)
-        {
-            _lineExpire[slot] = status.ExpireAt;
-            _tetherSeen[slot] = false;
-            _tetherGoneAt[slot] = default;
-        }
-        else if (status.ID is (uint)SID.UnbreakableFlesh0 or (uint)SID.UnbreakableFlesh1)
+        if (status.ID is (uint)SID.UnbreakableFlesh0 or (uint)SID.UnbreakableFlesh1)
         {
             _tetherSeen[slot] = true;
         }
