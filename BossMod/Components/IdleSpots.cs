@@ -3,7 +3,7 @@
 [ConfigDisplay(Name = "Idle positions (from Japanese logs)", Order = 10)]
 public sealed class IdleSpotsConfig : ConfigNode
 {
-    [PropertyDisplay("Between mechanics, wait where Japanese Summoners stand still (R2 only)", tooltip: "For the R2/D4 slot. Each time an enemy cast starts, AI heads for the place where Summoners in Japanese kills on FFLogs stopped and stood still after that cast, if that place was the same across kills. It is only a preference: any mechanic position or dodge takes priority, and where the logs disagree no idle position is used.")]
+    [PropertyDisplay("Between mechanics, stand where Japanese Summoners stand (R2 slot unless the fight says otherwise)", tooltip: "Positions of Summoners in Japanese kills on FFLogs, sampled every 2.5 seconds after each enemy cast and used where the kills agree. Movement follows them between mechanics, including stretches where the boss has no cast bar. It is only a preference: any mechanic position or dodge takes priority, and where the logs disagree no idle position is used.")]
     public bool Enabled = true;
 }
 
@@ -63,6 +63,118 @@ public class IdleSpots(BossModule module, (uint aid, int occurrence, float x, fl
         if (_config.Enabled && _spot != null && _roles[Raid.Members[pcSlot].ContentId] == slotFor)
         {
             Arena.ZoneCircleOutline(_spot.Value, 0.6f, Colors.Safe);
+        }
+    }
+}
+
+// Idle positions on a clock. Table rows are (action id, occurrence, seconds, x, z), grouped by (action, occurrence) and sorted by seconds.
+// When the n-th cast of the action starts, its clock starts; the row with the largest 'seconds' the clock has passed gives the spot (NaN = none).
+// A cast with no rows is ignored, so the previous clock keeps running through casts the logs disagree about and through stretches with no cast bar.
+// Row (0, 0, 0, x, z) is the position before the first cast. Occurrences are counted per action; casts of the same action less than 1.25s apart
+// count as one (helpers casting together). Not 2s as in IdleSpots: puddles that repeat every 2s landed on either side of that line.
+public class IdleSpotsTimed : BossComponent
+{
+    private static readonly IdleSpotsConfig _config = Service.Config.Get<IdleSpotsConfig>();
+    private static readonly PartyRolesConfig _roles = Service.Config.Get<PartyRolesConfig>();
+    private readonly (uint aid, int occurrence, float dt, float x, float z)[] _table;
+    private readonly PartyRolesConfig.Assignment _slotFor;
+    private readonly Dictionary<(uint aid, int occurrence), (int start, int count)> _index = [];
+    private readonly Dictionary<uint, (int count, DateTime last)> _casts = [];
+    private int _start;
+    private int _count;
+    private DateTime _since;
+
+    public IdleSpotsTimed(BossModule module, (uint aid, int occurrence, float dt, float x, float z)[] table, PartyRolesConfig.Assignment slotFor = PartyRolesConfig.Assignment.R2) : base(module)
+    {
+        _table = table;
+        _slotFor = slotFor;
+        for (var i = 0; i < table.Length;)
+        {
+            var j = i + 1;
+            while (j < table.Length && table[j].aid == table[i].aid && table[j].occurrence == table[i].occurrence)
+            {
+                ++j;
+            }
+            _index[(table[i].aid, table[i].occurrence)] = (i, j - i);
+            i = j;
+        }
+        if (_index.TryGetValue((0u, 0), out var first))
+        {
+            (_start, _count) = first;
+            _since = WorldState.CurrentTime;
+        }
+    }
+
+    public override bool KeepOnPhaseChange => true;
+
+    // party slot the table is for; Unassigned switches the table off
+    protected virtual PartyRolesConfig.Assignment Slot => _slotFor;
+
+    public WPos? CurrentSpot()
+    {
+        if (_count == 0)
+        {
+            return null;
+        }
+        var elapsed = (float)(WorldState.CurrentTime - _since).TotalSeconds;
+        var best = -1;
+        for (var i = _start; i < _start + _count && _table[i].dt <= elapsed; ++i)
+        {
+            best = i;
+        }
+        if (best < 0 || float.IsNaN(_table[best].x))
+        {
+            return null;
+        }
+        return new(_table[best].x, _table[best].z);
+    }
+
+    public override void OnCastStarted(Actor caster, ActorCastInfo spell)
+    {
+        if (caster.Type is ActorType.Player or ActorType.Pet or ActorType.Chocobo or ActorType.Buddy)
+        {
+            return;
+        }
+        var aid = spell.Action.ID;
+        var now = WorldState.CurrentTime;
+        _casts.TryGetValue(aid, out var seen);
+        if (seen.count != 0 && (now - seen.last).TotalSeconds <= 1.25d)
+        {
+            _casts[aid] = (seen.count, now);
+            return;
+        }
+        _casts[aid] = (seen.count + 1, now);
+        if (_index.TryGetValue((aid, seen.count + 1), out var rows))
+        {
+            (_start, _count) = rows;
+            _since = now;
+        }
+    }
+
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        if (!_config.Enabled || assignment == PartyRolesConfig.Assignment.Unassigned || assignment != Slot)
+        {
+            return;
+        }
+        var spot = CurrentSpot();
+        if (spot != null)
+        {
+            hints.GoalZones.Add(AIHints.GoalProximity(spot.Value, 30f, 20f));
+        }
+    }
+
+    public override void DrawArenaForeground(int pcSlot, Actor pc)
+    {
+        var assignment = _roles[Raid.Members[pcSlot].ContentId];
+        if (!_config.Enabled || assignment == PartyRolesConfig.Assignment.Unassigned || assignment != Slot)
+        {
+            return;
+        }
+        var spot = CurrentSpot();
+        if (spot != null)
+        {
+            Arena.ZoneCircleOutline(spot.Value, 0.6f, Colors.Safe);
         }
     }
 }
