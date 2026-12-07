@@ -1,4 +1,4 @@
-using BossMod.Autorotation;
+﻿using BossMod.Autorotation;
 using BossMod.Pathfinding;
 using System.Threading;
 
@@ -29,6 +29,9 @@ sealed class AIBehaviour(AIController ctrl, RotationModuleManager autorot, Prese
     private DateTime _navStartTime; // if current time is < this, navigation won't start
     private static readonly SemaphoreSlim _semaphore = new(1, 1);
     private static readonly Random random = new();
+    private DateTime _freezeCircleStart;
+    private DateTime _freezeCircleLast;
+    private float _freezeCircleSign = 1f;
 
     private bool cancel; // used to cancel autorotation AI preset during async
 
@@ -253,10 +256,17 @@ sealed class AIBehaviour(AIController ctrl, RotationModuleManager autorot, Prese
 
         if (hints.ImminentSpecialMode.mode == AIHints.SpecialMode.Freezing && hints.ImminentSpecialMode.activation <= WorldState.FutureTime(2.1d))
         {
-            var randomO1 = random.NextSingle() * 2f - 1f;
-            var randomO2 = random.NextSingle() * 2f - 1f;
-            var pos = player.Position;
-            hints.ForcedMovement = new WPos(pos.X * randomO1, pos.Z * randomO2).ToVec3();
+            // "keep moving" mechanics: run a very small circle (radius about 1.2 at running speed, one lap in 1.3 s).
+            // The old code picked a new random direction every frame, which barely moved the character and could drift anywhere.
+            var freezeNow = WorldState.CurrentTime;
+            if ((freezeNow - _freezeCircleLast).TotalSeconds > 1d)
+            {
+                _freezeCircleStart = freezeNow;
+                _freezeCircleSign = random.Next(2) == 0 ? 1f : -1f;
+            }
+            _freezeCircleLast = freezeNow;
+            var freezeTurn = _freezeCircleSign * 5f * (float)(freezeNow - _freezeCircleStart).TotalSeconds;
+            hints.ForcedMovement = new Vector3(MathF.Sin(freezeTurn), 0f, MathF.Cos(freezeTurn));
             return new() { LeewaySeconds = float.MaxValue };
         }
 

@@ -40,6 +40,21 @@ sealed class DeepFreezeFlares(BossModule module) : Components.SpreadFromCastTarg
 
 sealed class DeepFreeze(BossModule module) : Components.StayMove(module)
 {
+    // keep moving a little past the debuff: the tankbusters land together with it, so the circle should end after them
+    private DateTime[] _keepMovingUntil = [];
+
+    public override void Update()
+    {
+        for (var i = 0; i < _keepMovingUntil.Length; ++i)
+        {
+            if (_keepMovingUntil[i] != default && WorldState.CurrentTime > _keepMovingUntil[i])
+            {
+                _keepMovingUntil[i] = default;
+                PlayerStates[i] = default;
+            }
+        }
+    }
+
     public override void OnCastStarted(Actor caster, ActorCastInfo spell)
     {
         if (spell.Action.ID == (uint)AID.DeepFreeze)
@@ -55,13 +70,22 @@ sealed class DeepFreeze(BossModule module) : Components.StayMove(module)
         if (status.ID == (uint)SID.FreezingUp && Raid.FindSlot(actor.InstanceID) is var slot && slot >= 0)
         {
             PlayerStates[slot] = new(Requirement.Move, WorldState.CurrentTime, finish: status.ExpireAt);
+            if (slot < _keepMovingUntil.Length)
+            {
+                _keepMovingUntil[slot] = default;
+            }
         }
     }
     public override void OnStatusLose(Actor actor, ref ActorStatus status)
     {
         if (status.ID == (uint)SID.FreezingUp && Raid.FindSlot(actor.InstanceID) is var slot && slot >= 0)
         {
-            PlayerStates[slot] = default;
+            if (_keepMovingUntil.Length != PlayerStates.Length)
+            {
+                _keepMovingUntil = new DateTime[PlayerStates.Length];
+            }
+            PlayerStates[slot] = new(Requirement.Move, WorldState.CurrentTime);
+            _keepMovingUntil[slot] = WorldState.FutureTime(0.7d);
         }
     }
 }
