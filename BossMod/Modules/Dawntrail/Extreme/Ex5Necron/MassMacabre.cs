@@ -4,9 +4,36 @@ sealed class MassMacabre(BossModule module) : Components.GenericTowers(module)
 {
     private BitMask forbidden;
     private int numAdded;
+    private DateTime _lineSeen;
+    private DateTime _lineResolve;
+
+    public override void Update()
+    {
+        // a route opens its next tower when the earlier one disappears, which happens outside the events that used to refresh the masks
+        if (Towers.Count != 0 && Ex5Game8.MacabreAssignments(Module) != null)
+        {
+            UpdateTowers();
+        }
+    }
+
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        base.AddAIHints(slot, actor, assignment, hints);
+        if (_lineResolve != default && WorldState.CurrentTime >= _lineSeen.AddSeconds(1d) && Ex5Game8.MassMacabreWest(assignment) is bool west
+            && Ex5Game8.MacabreAssignments(Module) != null)
+        {
+            // forbid the other half by the time the line resolves and the arena splits
+            hints.AddForbiddenZone(new SDHalfPlane(new(100f, 100f), new(west ? -1f : 1f, 0f)), _lineResolve);
+        }
+    }
 
     public override void OnCastStarted(Actor caster, ActorCastInfo spell)
     {
+        if (spell.Action.ID is (uint)AID.MementoMori1 or (uint)AID.MementoMori2)
+        {
+            _lineSeen = WorldState.CurrentTime;
+            _lineResolve = Module.CastFinishAt(spell);
+        }
         if (spell.Action.ID == (uint)AID.MassMacabre)
         {
             AddTower(new(100f, 94f), 4, 0x1Cul, 6.1d);
@@ -39,6 +66,7 @@ sealed class MassMacabre(BossModule module) : Components.GenericTowers(module)
     {
         if (spell.Action.ID is (uint)AID.MementoMori1 or (uint)AID.MementoMori2)
         {
+            _lineResolve = default;
             var count = Towers.Count - 1;
             var max = count > 2 ? 2 : count;
             for (var i = max; i >= 0; --i)
@@ -74,7 +102,7 @@ sealed class MassMacabre(BossModule module) : Components.GenericTowers(module)
             {
                 ++numAdded;
                 AddTower(pos, minSoakers, index, 23d);
-                Towers.Ref(Towers.Count - 1).ForbiddenSoakers = forbidden | Ex5Game8.MassMacabreRouteMask(Module, index);
+                UpdateTowers();
             }
         }
         else if (state == 0x00080004u)
@@ -135,11 +163,24 @@ sealed class MassMacabre(BossModule module) : Components.GenericTowers(module)
     {
         var count = Towers.Count;
         var towers = CollectionsMarshal.AsSpan(Towers);
+        var assignments = Ex5Game8.MacabreAssignments(Module);
+        var present = 0u;
+        for (var i = 0; i < count; ++i)
+        {
+            if (towers[i].ActorID is >= 0x1Aul and <= 0x23ul)
+            {
+                present |= 1u << (int)(towers[i].ActorID - 0x1Aul);
+            }
+        }
 
         for (var i = 0; i < count; ++i)
         {
             ref var tower = ref towers[i];
-            tower.ForbiddenSoakers = forbidden | Ex5Game8.MassMacabreRouteMask(Module, tower.ActorID);
+            if (assignments == null && tower.ActorID is 0x1Cul or 0x21ul)
+            {
+                continue; // without party roles the first two towers keep their split by job
+            }
+            tower.ForbiddenSoakers = forbidden | Ex5Game8.MassMacabreRouteMask(assignments, tower.ActorID, present);
         }
     }
 }

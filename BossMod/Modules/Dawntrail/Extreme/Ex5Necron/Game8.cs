@@ -3,7 +3,7 @@ namespace BossMod.Dawntrail.Extreme.Ex5Necron;
 [ConfigDisplay(Order = 0x012, Parent = typeof(DawntrailConfig))]
 public sealed class Ex5NecronConfig : ConfigNode
 {
-    [PropertyDisplay("Mass Macabre first towers: tanks and melee north, healers and ranged south", tooltip: "Same split in 6 of 6 Japanese kills on FFLogs. Only applied when the party has four of each.")]
+    [PropertyDisplay("Mass Macabre: tower routes of the party macro", tooltip: "First towers: tanks and melee north, healers and ranged south. Then MT 5, ST 6, H1 5 > 8 > 10, H2 6 > 7 > 9, D1+D2 4 > 7 > 9, D3+D4 3 > 8 > 10, each tower only after the earlier one on the route is gone, and at the Memento Mori everyone takes the half of their next tower (MT, H1, D3, D4 west). Needs all eight party roles assigned. Also used by AI.")]
     public bool MassMacabreGame8 = true;
 
     [PropertyDisplay("Smite of Gloom: Game8 spread spots for the two ranged", tooltip: "The six non-tanks spread on the half the tanks are not on (2 columns x 3 rows): ranged take the south row, R1 the west column and R2 the east column. The side comes from the Memento Mori cast: the light half, where the macro puts everyone but the tanks. Also used by AI.")]
@@ -452,37 +452,73 @@ static class Ex5Game8
         return owners == 2 ? mask : default;
     }
 
-    // Mass Macabre route of the two ranged (D3+D4: second, third, eighth and tenth tower of the macro). In the three slow kills that reached them the
-    // Summoner went south tower -> (85, 97) -> (91, 112) -> (109, 112). Only the ranged are restricted, because which of the other small towers is the
-    // macro's fourth, fifth and sixth cannot be told from the logs.
-    public static BitMask MassMacabreRouteMask(BossModule module, ulong towerIndex)
+    // Mass Macabre routes of the party macro "(4233)", towers by map effect index:
+    //      9   7            1A  1B
+    //    3   1   4        1D  1C  1E
+    //    5   2   6        1F  21  20
+    //      8  10            22  23
+    // MT 1 > 5, ST 1 > 6, H1 2 > 5 > 8 > 10, H2 2 > 6 > 7 > 9, D1+D2 1 > 4 > 7 > 9, D3+D4 2 > 3 > 8 > 10.
+    // 50 Japanese Summoner kills: tower 2 goes off 7.2s after the cast starts, 3 at 13.3s, 8 at 21.1s, 10 at 27.6s.
+    // All ten towers appear together and anything left at 30s wipes the party, so a later tower on a route stays closed for that player until the
+    // earlier ones are gone; in a recorded pull the nearest open tower (10) won over the next one (3) and tower 3 was never filled.
+    private static readonly ulong[] _routeMT = [0x1C, 0x1F], _routeOT = [0x1C, 0x20], _routeH1 = [0x21, 0x1F, 0x22, 0x23], _routeH2 = [0x21, 0x20, 0x1B, 0x1A],
+        _routeMelee = [0x1C, 0x1E, 0x1B, 0x1A], _routeRanged = [0x21, 0x1D, 0x22, 0x23];
+
+    private static ulong[] MacabreRoute(PartyRolesConfig.Assignment a) => a switch
     {
-        BitMask mask = default;
-        if (!Config.MassMacabreGame8 || towerIndex is 0x1Cul or 0x21ul)
+        PartyRolesConfig.Assignment.MT => _routeMT,
+        PartyRolesConfig.Assignment.OT => _routeOT,
+        PartyRolesConfig.Assignment.H1 => _routeH1,
+        PartyRolesConfig.Assignment.H2 => _routeH2,
+        PartyRolesConfig.Assignment.M1 or PartyRolesConfig.Assignment.M2 => _routeMelee,
+        PartyRolesConfig.Assignment.R1 or PartyRolesConfig.Assignment.R2 => _routeRanged,
+        _ => []
+    };
+
+    // party roles per slot if the option is on and all eight are assigned, otherwise null
+    public static PartyRolesConfig.Assignment[]? MacabreAssignments(BossModule module)
+    {
+        if (!Config.MassMacabreGame8)
         {
-            return mask;
+            return null;
         }
         var assignments = Roles.AssignmentsPerSlot(module.WorldState.Party);
-        if (assignments.Length != 8)
+        return assignments.Length == 8 ? assignments : null;
+    }
+
+    // present: bit (index - 0x1A) set for every tower that still stands
+    public static BitMask MassMacabreRouteMask(PartyRolesConfig.Assignment[]? assignments, ulong towerIndex, uint present)
+    {
+        BitMask mask = default;
+        if (assignments == null)
         {
             return mask;
         }
         for (var i = 0; i < 8; ++i)
         {
-            var ranged = assignments[i] is PartyRolesConfig.Assignment.R1 or PartyRolesConfig.Assignment.R2;
-            var forbidden = towerIndex switch
+            var route = MacabreRoute(assignments[i]);
+            var at = Array.IndexOf(route, towerIndex);
+            var closed = at < 0;
+            for (var j = 0; j < at && !closed; ++j)
             {
-                0x1Dul => !ranged, // (85, 97): the two ranged only
-                0x22ul or 0x23ul => false, // (91, 112) and (109, 112): ranged plus one healer
-                _ => ranged
-            };
-            if (forbidden)
+                closed = (present & 1u << (int)(route[j] - 0x1Aul)) != 0;
+            }
+            if (closed)
             {
                 mask.Set(i);
             }
         }
         return mask;
     }
+
+    // The Memento Mori inside Mass Macabre splits the arena for about 10s; each player has to be on the half of the next tower on the route.
+    // At the end of that cast the Summoner was west in 41 of 46 kills and the physical ranged in 45 of 45.
+    public static bool? MassMacabreWest(PartyRolesConfig.Assignment a) => a switch
+    {
+        PartyRolesConfig.Assignment.MT or PartyRolesConfig.Assignment.H1 or PartyRolesConfig.Assignment.R1 or PartyRolesConfig.Assignment.R2 => true,
+        PartyRolesConfig.Assignment.OT or PartyRolesConfig.Assignment.H2 or PartyRolesConfig.Assignment.M1 or PartyRolesConfig.Assignment.M2 => false,
+        _ => null
+    };
 }
 
 // Grand Cross: the four players with a spread marker stand on the other base direction of their pair, at the edge, while the partner takes the tower.
