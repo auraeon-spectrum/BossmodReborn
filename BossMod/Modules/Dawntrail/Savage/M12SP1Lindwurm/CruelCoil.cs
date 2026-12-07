@@ -15,9 +15,19 @@ sealed class CruelCoil(BossModule module) : BossComponent(module)
 
     private readonly DateTime[] _betaExpiry = new DateTime[8];
     private readonly bool[] _hasUnbreakableFlesh = new bool[8];
+    // tether break (own recording 2026-12-07 plus the stock beta hint): the alpha end (Unbreakable Flesh 4753) leaves through the gap, the beta end (4755) goes to the far side
+    private readonly M12SLindwurmConfig _config = Service.Config.Get<M12SLindwurmConfig>();
+    private readonly bool[] _hasUnbreakableAlpha = new bool[8];
+    private Angle _knownDir; // middle of the coil body at the last opening seen; the gap is opposite
+    private bool _haveDir;
+    private DateTime _nextSplit;
 
     public override void OnStatusGain(Actor actor, ref ActorStatus status)
     {
+        if (status.ID == (uint)SID.UnbreakableFlesh0 && Raid.FindSlot(actor.InstanceID) is >= 0 and < 8 and var alphaSlot)
+        {
+            _hasUnbreakableAlpha[alphaSlot] = true;
+        }
         var slot = Raid.FindSlot(actor.InstanceID);
         if (slot < 0 || slot >= 8)
             return;
@@ -30,6 +40,10 @@ sealed class CruelCoil(BossModule module) : BossComponent(module)
 
     public override void OnStatusLose(Actor actor, ref ActorStatus status)
     {
+        if (status.ID == (uint)SID.UnbreakableFlesh0 && Raid.FindSlot(actor.InstanceID) is >= 0 and < 8 and var alphaSlot)
+        {
+            _hasUnbreakableAlpha[alphaSlot] = false;
+        }
         var slot = Raid.FindSlot(actor.InstanceID);
         if (slot < 0 || slot >= 8)
             return;
@@ -44,6 +58,7 @@ sealed class CruelCoil(BossModule module) : BossComponent(module)
     {
         if (spell.Action.ID == (uint)AID.Skinsplitter0)
         {
+            _nextSplit = WorldState.FutureTime(4.9d); // the coil turns every 5 s
             _active = false;
             UpdateArena();
         }
@@ -126,12 +141,42 @@ sealed class CruelCoil(BossModule module) : BossComponent(module)
 
     public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
     {
+        if (_config.Act2TetherBreak && _haveDir && slot is >= 0 and < 8 && (_hasUnbreakableAlpha[slot] || _hasUnbreakableFlesh[slot]))
+        {
+            // In both recorded pulls the opening moved a quarter turn each time (map effect index 8, 6, 4, 2, ...), so while the ring is closed the next gap is known.
+            // Pairs that broke their tether stood about 20 apart: beta 7-8 from the middle on the body side, alpha 12-13 out in the gap.
+            var body = _active ? _knownDir : _knownDir + 90f.Degrees();
+            WPos spot;
+            if (_hasUnbreakableAlpha[slot])
+            {
+                // wait just inside the ring until the gap opens, then step out past the ring's outer edge (14.25)
+                spot = Arena.Center + (_active ? 14.7f : 7.5f) * (body + 180f.Degrees()).ToDirection();
+            }
+            else
+            {
+                spot = Arena.Center + _oppositeTowerOffset * body.ToDirection();
+            }
+            hints.AddForbiddenZone(new SDInvertedCircle(spot, 1f));
+        }
         if (_active)
-            hints.AddForbiddenZone(_skinsplitterDonut, Arena.Center);
+            // the ring only hurts when the coil turns; giving it that time lets the path go out through the gap
+            if (_config.Act2TetherBreak && _nextSplit > WorldState.CurrentTime)
+            {
+                hints.AddForbiddenZone(_skinsplitterDonut, Arena.Center, default, _nextSplit);
+            }
+            else
+            {
+                hints.AddForbiddenZone(_skinsplitterDonut, Arena.Center);
+            }
     }
 
     private void UpdateArena(int openingIndex = 0)
     {
+        if (openingIndex != 0)
+        {
+            _knownDir = ((openingIndex - 0x02) * -45f).Degrees();
+            _haveDir = true;
+        }
         _openingDir = (openingIndex == 0 ? 0f : (openingIndex - 0x02) * -45f).Degrees();
         var openingHalfAngle = (openingIndex == 0 ? 180f : 160f).Degrees();
         Arena.Bounds = new ArenaBoundsCustom(

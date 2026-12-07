@@ -44,7 +44,8 @@ sealed class Act2Game8(BossModule module) : BossComponent(module)
 
     public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
     {
-        if (_config.Act2CentreGame8 && _active && !_soaked[slot])
+        // only while still inside the ring: a player who left through the gap (tether break, outer towers) is not pulled back in
+        if (_config.Act2CentreGame8 && _active && !_soaked[slot] && (actor.Position - Arena.Center).LengthSq() < 81f)
             hints.GoalZones.Add(AIHints.GoalProximity(Arena.Center, 30f, 20f));
     }
 }

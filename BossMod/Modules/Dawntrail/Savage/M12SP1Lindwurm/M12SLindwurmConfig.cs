@@ -17,6 +17,8 @@ public sealed class M12SLindwurmConfig : ConfigNode
 
     [PropertyDisplay("Act 2: wait in the middle (Japanese logs)", tooltip: "Until your own tower, stay stacked in the middle of the coil with the party. Towers are still assigned by the debuffs. AI only.")]
     public bool Act2CentreGame8 = true;
+    [PropertyDisplay("Act 2: break the tether through the coil's gap", tooltip: "When your number comes up and you are tethered to your partner: the alpha player waits just inside the ring on the side of the next gap and steps out through it, the beta player goes to the far side, about 7 from the middle. Tethers broke at about 20 apart in the recorded pulls. The ring itself is only avoided when the coil is about to turn, so the way out stays open.")]
+    public bool Act2TetherBreak = true;
 
     [PropertyDisplay("Act 3: Japanese platform spots and the spread after the towers", tooltip: "On the north and south platforms DPS take the outer corner (96, 86 / 96, 106) and tanks/healers the inner one, the reverse of the default; east, west and all four corner platforms are unchanged. After the towers everyone but the tanks stacks in the middle, then spreads: tanks north, melee beside the middle, R1 south-west, R2 south-east, healers stay. Also used by AI.")]
     public bool Act3SpotsGame8 = true;
