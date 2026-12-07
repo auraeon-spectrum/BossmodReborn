@@ -170,6 +170,22 @@ sealed class Aetherblight(BossModule module) : Components.GenericAOEs(module)
         }
     }
 
+    // Whether the next Aetherblight to resolve covers this position (the two side lines count as one); null while none is pending.
+    public bool? NextHits(WPos p)
+    {
+        if (_aoes.Count == 0)
+        {
+            return null;
+        }
+        var first = _aoes[0];
+        if (first.Check(p))
+        {
+            return true;
+        }
+        bool SideLine(in AOEInstance a) => a.Shape == rect && Math.Abs(a.Origin.X - 100f) > 6f;
+        return SideLine(first) && _aoes.Count > 1 && SideLine(_aoes[1]) && _aoes[1].Check(p);
+    }
+
     public void UpdateAOEs(double delay)
     {
         var aoes = CollectionsMarshal.AsSpan(_aoes);

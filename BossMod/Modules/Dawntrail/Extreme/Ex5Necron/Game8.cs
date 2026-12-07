@@ -6,10 +6,10 @@ public sealed class Ex5NecronConfig : ConfigNode
     [PropertyDisplay("Mass Macabre first towers: tanks and melee north, healers and ranged south", tooltip: "Same split in 6 of 6 Japanese kills on FFLogs. Only applied when the party has four of each.")]
     public bool MassMacabreGame8 = true;
 
-    [PropertyDisplay("Smite of Gloom: Game8 spread spots for the two ranged", tooltip: "The six non-tanks spread on the half the tanks are not on (2 columns x 3 rows): ranged take the south row, R1 the west column and R2 the east column. No spot is given unless both tanks are on the same half. Also used by AI.")]
+    [PropertyDisplay("Smite of Gloom: Game8 spread spots for the two ranged", tooltip: "The six non-tanks spread on the half the tanks are not on (2 columns x 3 rows): ranged take the south row, R1 the west column and R2 the east column. The side comes from the Memento Mori cast: the light half, where the macro puts everyone but the tanks. Also used by AI.")]
     public bool SmiteOfGloomGame8 = true;
 
-    [PropertyDisplay("Shockwave stacks: DPS stack on their own partner", tooltip: "Pairs (Fourfold): M1 with MT, M2 with OT, R1 with H1, R2 with H2. Light parties (Twofold): MT/H1/M1/R1 with MT, the rest with OT. In Japanese Summoner kills the Summoner in the R2 slot always shared with a healer on the east side. AI stands on the partner; no spot if the partner is not one of the targets.")]
+    [PropertyDisplay("Shockwave stacks: DPS stack on their own partner", tooltip: "Pairs (Fourfold): M1 with MT, M2 with OT, R1 with H1, R2 with H2. Light parties (Twofold): MT/H1/M1/R1 with MT, the rest with OT. In Japanese Summoner kills the Summoner in the R2 slot always shared with a healer on the east side. AI stands on the partner; the two ranged stay in the partner's cone and prefer their pair's waymark (B or C inside, 2 or 3 outside, whichever the Aetherblight leaves safe).")]
     public bool ShockwaveGame8 = true;
 
     [PropertyDisplay("The End's Embrace: Game8 spread spots for the two ranged", tooltip: "Ranged take the inner south spots: R1 about (95, 104.5), R2 about (106, 106). Tanks and melee were north, healers on the outside south in the Japanese kills checked. Also used by AI.")]
@@ -38,9 +38,10 @@ sealed class Ex5AutoAddle(BossModule module) : Components.AutoAddle(module, [(ui
 // and the other six a 2x3 grid on the other half: melee north row (z 86), healers middle row (z ~100), ranged south row (z 114);
 // columns at x 107/117 (party east) or 83/93 (party west). The caster was always in the eastern column, the physical ranged in the western one.
 // Only the two ranged get a spot here.
-// The party is in place several seconds before the 3.7s cast, so this starts with the boss cast before it (action 44565, about 8s earlier)
-// and reads the side from where the other non-tanks are gathering (at least four of five on one half), or from both tanks sharing a half.
-// The spots sit slightly outside the grid so that the stock "stay 10 away from everyone" rule does not block them.
+// The party is in place several seconds before the 3.7s cast, so this starts with the Memento Mori cast 8.1s before it.
+// That cast also gives the side (the macro's light half): 44566 -> party east in 21 of 21 kills, 44565 -> party west in 29 of 29.
+// The Summoner is on the party half 2.4s (median) after the cast starts, so the spot appears 1s into the cast.
+// The spot is a role spot: the stock "stay 10 away from everyone" circles of neighbours still walking in do not push the character off it.
 sealed class SmiteOfGloomGame8(BossModule module) : BossComponent(module)
 {
     private readonly Ex5NecronConfig _config = Service.Config.Get<Ex5NecronConfig>();
@@ -48,7 +49,11 @@ sealed class SmiteOfGloomGame8(BossModule module) : BossComponent(module)
     private bool _active;
     private bool _armedOnce;
     private bool _seen;
+    private int _castSide; // +1 party east, -1 party west, 0 unknown (then read from the party)
+    private DateTime _seenAt;
     private DateTime _resolveAt;
+
+    private const double SeenReaction = 1d;
 
     public override void OnCastStarted(Actor caster, ActorCastInfo spell)
     {
@@ -56,10 +61,12 @@ sealed class SmiteOfGloomGame8(BossModule module) : BossComponent(module)
         {
             return;
         }
-        if (spell.Action.ID == 44565u && !_armedOnce)
+        if (spell.Action.ID is (uint)AID.MementoMori1 or (uint)AID.MementoMori2 && !_armedOnce)
         {
             _armedOnce = true;
             _active = true;
+            _castSide = spell.Action.ID == (uint)AID.MementoMori1 ? 1 : -1;
+            _seenAt = WorldState.CurrentTime;
             _resolveAt = WorldState.FutureTime(12d);
         }
         else if (spell.Action.ID == (uint)AID.SmiteOfGloom)
@@ -142,20 +149,24 @@ sealed class SmiteOfGloomGame8(BossModule module) : BossComponent(module)
         {
             return null;
         }
-        var side = PartySide(actor);
+        if (WorldState.CurrentTime < _seenAt.AddSeconds(SeenReaction))
+        {
+            return null;
+        }
+        var side = _castSide != 0 ? _castSide : PartySide(actor);
         if (side == 0)
         {
             return null;
         }
         var r2 = assignment == PartyRolesConfig.Assignment.R2;
-        return new(side > 0 ? (r2 ? 117.5f : 106.5f) : (r2 ? 94.5f : 83f), 114.5f);
+        return new(side > 0 ? (r2 ? 117.5f : 106.5f) : (r2 ? 93.5f : 83f), 114.5f);
     }
 
     public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
     {
         if (Spot(actor, assignment) is WPos spot)
         {
-            hints.AddForbiddenZone(new SDInvertedCircle(spot, 1f), _resolveAt);
+            hints.AddGoalSpot(spot, 1f, _resolveAt);
         }
     }
 
@@ -170,12 +181,59 @@ sealed class SmiteOfGloomGame8(BossModule module) : BossComponent(module)
 
 // Shockwave cones are baited on tanks (two stacks of four) or on tanks and healers (four pairs). Stock logic lets a DPS join any of them.
 // Japanese kills: pairs were always tank + melee and healer + ranged, the ranged on the same side as their healer.
+// Waymarks (macro): A B C D are the pairs' inner spots, 1 2 3 4 the outer ones. 50 Summoner kills: at the cone the Summoner stood on C (98) or 3 (97)
+// in 195 of 201, pairs and light parties alike, and the physical ranged on B or 2 the same way (137 of 139). Inner or outer follows the Aetherblight
+// that resolves with the cone (donut / side lines -> inner, circle / middle line -> outer; 139 of 139).
+// A Blight (5s cast, cone at 7s): the Summoner is on the marker 2.5s after the cast starts. A Season (cone at 18.4s): 2.2s before the cone.
 sealed class ShockwaveGame8(BossModule module) : BossComponent(module)
 {
     private readonly Ex5NecronConfig _config = Service.Config.Get<Ex5NecronConfig>();
     private readonly PartyRolesConfig _roles = Service.Config.Get<PartyRolesConfig>();
 
+    private static readonly WPos[] _inner = [new(97.6f, 91.5f), new(102.4f, 91.5f)]; // waymarks B, C
+    private static readonly WPos[] _outer = [new(92.4f, 98.4f), new(107.6f, 98.4f)]; // waymarks 2, 3
+    private static readonly AOEShapeCone _inPartnerCone = new(100f, 7f.Degrees()); // the pair cone is 20 degrees wide, the light party one 30
+    private DateTime _seenAt;
+    private bool _season;
+
     public override bool KeepOnPhaseChange => true;
+
+    public override void OnCastStarted(Actor caster, ActorCastInfo spell)
+    {
+        if (spell.Action.ID is (uint)AID.TwofoldBlight or (uint)AID.FourfoldBlight or (uint)AID.TheSecondSeason or (uint)AID.TheFourthSeason)
+        {
+            _seenAt = WorldState.CurrentTime;
+            _season = spell.Action.ID is (uint)AID.TheSecondSeason or (uint)AID.TheFourthSeason;
+        }
+    }
+
+    // the pair's waymark for the two ranged: the inner or the outer one, whichever the next Aetherblight leaves safe
+    private WPos? Marker(PartyRolesConfig.Assignment assignment)
+    {
+        if (!_config.ShockwaveGame8 || assignment is not (PartyRolesConfig.Assignment.R1 or PartyRolesConfig.Assignment.R2))
+        {
+            return null;
+        }
+        var baits = Module.FindComponent<Shockwave>()?.CurrentBaits;
+        if (baits == null || baits.Count == 0)
+        {
+            return null;
+        }
+        var now = WorldState.CurrentTime;
+        if (now < _seenAt.AddSeconds(1d) || _season && now < baits[0].Activation.AddSeconds(-5d))
+        {
+            return null;
+        }
+        var blight = Module.FindComponent<Aetherblight>();
+        var i = assignment == PartyRolesConfig.Assignment.R2 ? 1 : 0;
+        var innerHit = blight?.NextHits(_inner[i]);
+        var outerHit = blight?.NextHits(_outer[i]);
+        if (innerHit == null || outerHit == null || innerHit == outerHit)
+        {
+            return null;
+        }
+        return innerHit.Value ? _outer[i] : _inner[i];
+    }
 
     private (WPos pos, DateTime activation)? Partner(PartyRolesConfig.Assignment assignment)
     {
@@ -217,17 +275,29 @@ sealed class ShockwaveGame8(BossModule module) : BossComponent(module)
 
     public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
     {
-        if (Partner(assignment) is var partner && partner != null)
+        if (Partner(assignment) is not { } partner)
         {
-            hints.AddForbiddenZone(new SDInvertedCircle(partner.Value.pos, 1.5f), partner.Value.activation);
+            return;
+        }
+        if (Marker(assignment) is WPos marker)
+        {
+            // stay inside the partner's cone and, inside it, prefer the pair's waymark
+            var origin = Module.PrimaryActor.Position;
+            hints.AddForbiddenZone(_inPartnerCone.InvertedDistance(origin, Angle.FromDirection(partner.pos - origin)), partner.activation);
+            hints.GoalZones.Add(AIHints.GoalProximity(marker, 30f, 20f));
+        }
+        else
+        {
+            hints.AddForbiddenZone(new SDInvertedCircle(partner.pos, 1.5f), partner.activation);
         }
     }
 
     public override void DrawArenaForeground(int pcSlot, Actor pc)
     {
-        if (Partner(_roles[Raid.Members[pcSlot].ContentId]) is var partner && partner != null)
+        var role = _roles[Raid.Members[pcSlot].ContentId];
+        if (Partner(role) is { } partner)
         {
-            Arena.ZoneCircleOutline(partner.Value.pos, 1.5f, Colors.Safe);
+            Arena.ZoneCircleOutline(Marker(role) ?? partner.pos, 1.5f, Colors.Safe);
         }
     }
 }
@@ -240,6 +310,7 @@ sealed class TheEndsEmbraceGame8(BossModule module) : BossComponent(module)
     private readonly PartyRolesConfig _roles = Service.Config.Get<PartyRolesConfig>();
     private bool _active;
     private int _count;
+    private DateTime _seenAt;
     private DateTime _resolveAt;
 
     public override bool KeepOnPhaseChange => true;
@@ -250,6 +321,7 @@ sealed class TheEndsEmbraceGame8(BossModule module) : BossComponent(module)
         {
             _active = true;
             ++_count;
+            _seenAt = WorldState.CurrentTime;
             _resolveAt = Module.CastFinishAt(spell, 0.5d);
         }
     }
@@ -277,6 +349,10 @@ sealed class TheEndsEmbraceGame8(BossModule module) : BossComponent(module)
         if (!_active || !_config.TheEndsEmbraceGame8 || assignment is not (PartyRolesConfig.Assignment.R1 or PartyRolesConfig.Assignment.R2))
         {
             return null;
+        }
+        if (WorldState.CurrentTime < _seenAt.AddSeconds(1d))
+        {
+            return null; // the cast bar has to be up for a moment before anyone walks to a spread spot
         }
         var r2 = assignment == PartyRolesConfig.Assignment.R2;
         if (_count <= 1)
@@ -310,7 +386,7 @@ sealed class TheEndsEmbraceGame8(BossModule module) : BossComponent(module)
     {
         if (Spot(assignment, actor) is WPos spot)
         {
-            hints.AddForbiddenZone(new SDInvertedCircle(spot, 1.5f), _resolveAt);
+            hints.AddGoalSpot(spot, 1.5f, _resolveAt);
         }
     }
 
