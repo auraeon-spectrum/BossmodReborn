@@ -7,6 +7,69 @@ sealed class DropSplashOfVenom(BossModule module) : Components.UniformStackSprea
     public Mechanic NextMechanic;
     public DateTime Activation;
 
+    // Japanese party finder macro ("Basic Spreads"), checked against 15 Japanese kills on FF Logs. The physical ranged (D3) there:
+    //   spread after Tempting Twist  north-west, 17-18.5 from the middle
+    //   spread after Honey Beeline   (95.2, 85.2), top of the west column
+    //   pairs after Tempting Twist   (90, 90) with a tank
+    //   pairs after Honey Beeline    (95.7, 95.4) with a tank
+    // The stock hints spread and stack by where people stand, which sent a Bard to D2's corner twice (own pulls 2026-12-07 19:39, 19:42).
+    // Tables are indexed by party role slot: MT, OT, H1, H2, M1, M2, R1, R2.
+    public enum Dodge { None, Twist, Beeline }
+    private Dodge _dodge;
+    private DateTime _dodgeSeen;  // when the donut / line cast bar appeared
+    private DateTime _dodgeAt;    // when it resolves; the spreads or pairs follow 4.5s later
+    private static readonly M02SHoneyBLovelyConfig _config = Service.Config.Get<M02SHoneyBLovelyConfig>();
+    private static readonly PartyRolesConfig _roles = Service.Config.Get<PartyRolesConfig>();
+    private const double SeenReaction = 1d;    // nobody drifts to their side the frame a cast bar appears
+    private const double ResolveReaction = 0.4d;
+    private const float D = 11.3f; // 16 along a diagonal
+    private static readonly WDir[] _spreadTwist = [new(0f, -16f), new(0f, 16f), new(-16f, 0f), new(16f, 0f), new(-D, D), new(D, D), new(-D, -D), new(D, -D)];
+    private static readonly WDir[] _spreadBeeline = [new(-4.5f, -5f), new(4.5f, -5f), new(-4.5f, 14f), new(4.5f, 14f), new(-4.5f, 4.6f), new(4.5f, 4.6f), new(-4.8f, -14.8f), new(4.8f, -14.8f)];
+    private static readonly WDir[] _pairTwist = [new(-10f, -10f), new(10f, -10f), new(-10f, 10f), new(10f, 10f), new(-10f, 10f), new(10f, 10f), new(-10f, -10f), new(10f, -10f)];
+    private static readonly WDir[] _pairBeeline = [new(-4.3f, -4.6f), new(4.3f, -4.6f), new(-4.4f, 4.8f), new(4.3f, 4.7f), new(-4.4f, 4.8f), new(4.3f, 4.7f), new(-4.3f, -4.6f), new(4.3f, -4.6f)];
+
+    private WPos? JapaneseSpot(PartyRolesConfig.Assignment assignment)
+    {
+        if (!_config.VenomSpotsJP || _dodge == Dodge.None || NextMechanic == Mechanic.None || assignment == PartyRolesConfig.Assignment.Unassigned)
+        {
+            return null;
+        }
+        var table = NextMechanic == Mechanic.Spread
+            ? (_dodge == Dodge.Twist ? _spreadTwist : _spreadBeeline)
+            : (_dodge == Dodge.Twist ? _pairTwist : _pairBeeline);
+        return Arena.Center + table[(int)assignment];
+    }
+
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        var spot = JapaneseSpot(assignment);
+        var now = WorldState.CurrentTime;
+        if (spot == null || now < _dodgeSeen.AddSeconds(SeenReaction))
+        {
+            base.AddAIHints(slot, actor, assignment, hints);
+            return;
+        }
+        if (now < _dodgeAt.AddSeconds(ResolveReaction))
+        {
+            // while the donut / line is still coming, lean towards the own spot; their own danger zones keep the character out of them
+            hints.GoalZones.Add(AIHints.GoalProximity(spot.Value, 30f, 20f));
+        }
+        else
+        {
+            hints.AddGoalSpot(spot.Value, NextMechanic == Mechanic.Pairs ? 1.5f : 1f, Activation);
+        }
+    }
+
+    public override void DrawArenaForeground(int pcSlot, Actor pc)
+    {
+        base.DrawArenaForeground(pcSlot, pc);
+        var spot = JapaneseSpot(_roles[Raid.Members[pcSlot].ContentId]);
+        if (spot != null)
+        {
+            Arena.ZoneCircleOutline(spot.Value, 1f, Colors.Safe);
+        }
+    }
+
     public override void AddGlobalHints(Actor actor, GlobalHints hints)
     {
         if (NextMechanic != Mechanic.None)
@@ -24,6 +87,18 @@ sealed class DropSplashOfVenom(BossModule module) : Components.UniformStackSprea
             case (uint)AID.DropOfVenom:
             case (uint)AID.DropOfLove:
                 NextMechanic = Mechanic.Pairs;
+                break;
+            case (uint)AID.TemptingTwistAOE:
+            case (uint)AID.TemptingTwistBeatAOE:
+                _dodge = Dodge.Twist;
+                _dodgeSeen = WorldState.CurrentTime;
+                _dodgeAt = Module.CastFinishAt(spell);
+                break;
+            case (uint)AID.HoneyBeelineAOE:
+            case (uint)AID.HoneyBeelineBeatAOE:
+                _dodge = Dodge.Beeline;
+                _dodgeSeen = WorldState.CurrentTime;
+                _dodgeAt = Module.CastFinishAt(spell);
                 break;
         }
     }
@@ -62,6 +137,7 @@ sealed class DropSplashOfVenom(BossModule module) : Components.UniformStackSprea
                 Spreads.Clear();
                 Stacks.Clear();
                 NextMechanic = Mechanic.None;
+                _dodge = Dodge.None;
                 break;
         }
     }
