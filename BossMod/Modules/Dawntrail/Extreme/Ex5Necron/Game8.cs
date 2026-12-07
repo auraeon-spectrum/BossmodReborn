@@ -159,7 +159,8 @@ sealed class SmiteOfGloomGame8(BossModule module) : BossComponent(module)
             return null;
         }
         var r2 = assignment == PartyRolesConfig.Assignment.R2;
-        return new(side > 0 ? (r2 ? 117.5f : 106.5f) : (r2 ? 93.5f : 83f), 114.5f);
+        // one unit in from the south and east edges: the platform has no wall (Japanese Summoners stand at 117.4, 114.4)
+        return new(side > 0 ? (r2 ? 117f : 106.5f) : (r2 ? 93.5f : 83.2f), 114f);
     }
 
     public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
@@ -397,6 +398,18 @@ sealed class TheEndsEmbraceGame8(BossModule module) : BossComponent(module)
             Arena.ZoneCircleOutline(spot, 1.5f, Colors.Safe);
         }
     }
+}
+
+// The platform has no wall. In a recorded pull every cell inside was covered by someone's spread circle, the character took the least bad one at
+// the east edge, overshot it by 0.07 (x 118.07) and fell to its death. Pathfinding treats the edge cells as ordinary floor, so a 0.7 strip along
+// all four edges is always forbidden for the AI.
+sealed class EdgeGuardGame8(BossModule module) : BossComponent(module)
+{
+    private static readonly SDInvertedRect _inside = new(new WPos(100f, 100f), new WDir(0f, 1f), 14.3f, 14.3f, 17.3f);
+
+    public override bool KeepOnPhaseChange => true;
+
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints) => hints.AddForbiddenZone(_inside);
 }
 
 // Shared helpers for the Game8 (Lucrezia) macro of Extreme Necron: game8.jp/ff14/709448
