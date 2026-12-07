@@ -253,7 +253,7 @@ sealed class GrotesquerieAct3(BossModule module) : Components.GenericAOEs(module
             return;
         var spot = GetSafeSpot(dir, actor.Class.IsSupport());
         if (spot != default)
-            hints.AddForbiddenZone(new SDInvertedCircle(spot, SafeSpotRadius), _aoes.Count != 0 ? _aoes[0].Activation : WorldState.FutureTime(3d));
+            hints.AddGoalSpot(spot, SafeSpotRadius, _aoes.Count != 0 ? _aoes[0].Activation : WorldState.FutureTime(3d));
     }
 
     private void DrawAllDefamations()

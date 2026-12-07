@@ -114,7 +114,7 @@ sealed class MortalSlayerGame8(BossModule module) : BossComponent(module)
         var spot = Spot(actor, assignment, out var deadline, out var radius);
         if (spot != null)
         {
-            hints.AddForbiddenZone(new SDInvertedCircle(spot.Value, radius), deadline);
+            hints.AddGoalSpot(spot.Value, radius, deadline);
         }
     }
 

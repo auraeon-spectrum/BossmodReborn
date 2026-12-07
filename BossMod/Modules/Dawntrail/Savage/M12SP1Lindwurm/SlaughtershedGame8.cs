@@ -60,7 +60,7 @@ sealed class SlaughtershedGame8(BossModule module) : BossComponent(module)
         var target = TargetSpot(slot, assignment, out var deadline, out var radius);
         if (target != null)
         {
-            hints.AddForbiddenZone(new SDInvertedCircle(target.Value, radius), deadline);
+            hints.AddGoalSpot(target.Value, radius, deadline);
         }
     }
 

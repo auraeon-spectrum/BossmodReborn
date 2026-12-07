@@ -107,7 +107,7 @@ sealed class VenomousScourgeGame8(BossModule module) : BossComponent(module)
     public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
     {
         if (Spot(assignment) is var spot && spot != null)
-            hints.AddForbiddenZone(new SDInvertedCircle(spot.Value.pos, spot.Value.radius), spot.Value.deadline);
+            hints.AddGoalSpot(spot.Value.pos, spot.Value.radius, spot.Value.deadline);
     }
 
     public override void DrawArenaForeground(int pcSlot, Actor pc)
@@ -282,7 +282,7 @@ sealed class CurtainCallGame8(BossModule module) : BossComponent(module)
     public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
     {
         if (Spot(slot, assignment) is var spot && spot != null)
-            hints.AddForbiddenZone(new SDInvertedCircle(spot.Value.pos, 1f), spot.Value.deadline);
+            hints.AddGoalSpot(spot.Value.pos, 1f, spot.Value.deadline);
         else if (_config.CurtainCallGame8 && _chains && !_chained[slot] && WorldState.CurrentTime < _gatherUntil)
             hints.GoalZones.Add(AIHints.GoalProximity(Arena.Center, 30f, 20f)); // meet in the middle before the chains appear
     }

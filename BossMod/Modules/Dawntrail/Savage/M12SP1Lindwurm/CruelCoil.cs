@@ -156,7 +156,7 @@ sealed class CruelCoil(BossModule module) : BossComponent(module)
             {
                 spot = Arena.Center + _oppositeTowerOffset * body.ToDirection();
             }
-            hints.AddForbiddenZone(new SDInvertedCircle(spot, 1f));
+            hints.AddGoalSpot(spot, 1f);
         }
         if (_active)
             // the ring only hurts when the coil turns; giving it that time lets the path go out through the gap

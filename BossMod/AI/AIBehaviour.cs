@@ -134,7 +134,7 @@ sealed class AIBehaviour(AIController ctrl, RotationModuleManager autorot, Prese
                         hints.SpinDirection = player.DirectionTo(dest).ToAngle();
                     }
                 }
-                UpdateMovement(player, master, gazeImminent || pyreticImminent, misdirectionMode ? hints.MisdirectionThreshold : default, !forbidTargeting ? hints.ActionsToExecute : null);
+                UpdateMovement(player, master, gazeImminent || pyreticImminent, misdirectionMode ? hints.MisdirectionThreshold : default, !forbidTargeting || _config.SprintToSpot && !_afkMode && !gazeImminent && !pyreticImminent ? hints.ActionsToExecute : null);
             }
             finally
             {
@@ -503,9 +503,12 @@ sealed class AIBehaviour(AIController ctrl, RotationModuleManager autorot, Prese
             //    _ctrl.TargetRot = cameraFacing.OrthoL().Dot(_ctrl.TargetRot.Value) > 0 ? _ctrl.TargetRot.Value.OrthoR() : _ctrl.TargetRot.Value.OrthoL();
 
             // sprint, if not in combat and far enough away from destination
-            if (player.InCombat ? _naviDecision.LeewaySeconds <= 0f && distSq > 25f : player != master && distSq > 400f)
+            // in combat: sprint when the spot is more than 5 away and walking would arrive with less than half a second to spare
+            // (stock waited until there was no time left at all, and used the lowest priority)
+            var sprintInCombat = player.InCombat && distSq > 25f && _naviDecision.LeewaySeconds <= (_config.SprintToSpot ? 0.5f : 0f);
+            if (player.InCombat ? sprintInCombat : player != master && distSq > 400f)
             {
-                queueForSprint?.Push(ActionDefinitions.IDSprint, player, ActionQueue.Priority.Minimal + 100f);
+                queueForSprint?.Push(ActionDefinitions.IDSprint, player, sprintInCombat && _config.SprintToSpot ? ActionQueue.Priority.High : ActionQueue.Priority.Minimal + 100f);
             }
         }
     }

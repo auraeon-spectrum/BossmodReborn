@@ -101,7 +101,7 @@ sealed class Act1Game8(BossModule module) : BossComponent(module)
         var spot = Spot(slot, assignment);
         if (spot != null)
         {
-            hints.AddForbiddenZone(new SDInvertedCircle(spot.Value, 1f), _resolveAt);
+            hints.AddGoalSpot(spot.Value, 1f, _resolveAt);
         }
     }
 

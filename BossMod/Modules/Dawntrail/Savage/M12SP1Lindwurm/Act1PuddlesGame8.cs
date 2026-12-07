@@ -75,7 +75,7 @@ sealed class Act1PuddlesGame8(BossModule module) : BossComponent(module)
         var spot = Spot(slot, actor);
         if (spot != null)
         {
-            hints.AddForbiddenZone(new SDInvertedCircle(spot.Value, GoalRadius), _nextDrop);
+            hints.AddGoalSpot(spot.Value, GoalRadius, _nextDrop);
         }
     }
 

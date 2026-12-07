@@ -62,6 +62,9 @@ sealed class AIConfig : ConfigNode
     [PropertyDisplay("Don't use actions", tooltip: "The AI autorotation preset doesn't target or use actions. Movement keeps working.")]
     public bool ForbidActions = false;
 
+    [PropertyDisplay("Sprint to reach a spot in time", tooltip: "In combat, use Sprint when the spot the movement is heading for is more than 5 away and walking would arrive with less than half a second to spare. Works even when 'Don't use actions' is on, because it only helps the movement.")]
+    public bool SprintToSpot = true;
+
     [PropertyDisplay("Manual targeting", tooltip: "The AI autorotation preset attacks whatever you target instead of picking targets itself.")]
     public bool ManualTarget = false;
 
