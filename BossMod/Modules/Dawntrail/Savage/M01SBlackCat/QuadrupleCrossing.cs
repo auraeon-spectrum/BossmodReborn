@@ -12,6 +12,43 @@ sealed class QuadrupleCrossingProtean(BossModule module) : Components.GenericBai
 
     private (Actor actor, float distSq)[] _distances = new (Actor, float)[PartyState.MaxPartySize];
 
+    // First Quadruple Crossing, Japanese macro. The four players nearest the boss take a cone, twice, and nobody may take two.
+    // 15 Japanese kills on FF Logs: first cones tanks north/south and healers east/west 2.8 from the boss, DPS waiting on the
+    // diagonals (physical ranged north-west 15/15, 7 out); second cones the DPS one step clockwise at 3.5 (physical ranged north
+    // 12/15), tanks north-west/south-east and healers south-west/north-east 6.5 out.
+    // Unit directions by party role slot (MT, OT, H1, H2, M1, M2, R1, R2).
+    private static readonly M01SBlackCatConfig _config = Service.Config.Get<M01SBlackCatConfig>();
+    private static readonly PartyRolesConfig _roles = Service.Config.Get<PartyRolesConfig>();
+    private const float S = 0.70710678f;
+    private static readonly WDir[] _first = [new(0f, -1f), new(0f, 1f), new(-1f, 0f), new(1f, 0f), new(-S, S), new(S, S), new(-S, -S), new(S, -S)];
+    private static readonly WDir[] _second = [new(-S, -S), new(S, S), new(-S, S), new(S, -S), new(-1f, 0f), new(0f, 1f), new(0f, -1f), new(1f, 0f)];
+    private DateTime _seenJP;
+    private const double SeenReaction = 1d; // nobody moves the frame the cast bar appears
+
+    private WPos? JapaneseSpot(PartyRolesConfig.Assignment assignment)
+    {
+        if (!_config.CrossingSpotsJP || Origin == null || _seenJP == default || NumCasts >= 8 || assignment == PartyRolesConfig.Assignment.Unassigned)
+        {
+            return null;
+        }
+        var support = assignment <= PartyRolesConfig.Assignment.H2;
+        var firstSet = NumCasts < 4;
+        var baiting = support == firstSet;
+        var dir = (firstSet ? _first : _second)[(int)assignment];
+        return Origin.Value + (baiting ? (firstSet ? 2.8f : 3.5f) : 6.5f) * dir;
+    }
+
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        var spot = JapaneseSpot(assignment);
+        if (spot == null || WorldState.CurrentTime < _seenJP.AddSeconds(SeenReaction))
+        {
+            base.AddAIHints(slot, actor, assignment, hints);
+            return;
+        }
+        hints.AddGoalSpot(spot.Value, 0.7f, _activation);
+    }
+
     public override void Update()
     {
         CurrentBaits.Clear();
@@ -54,6 +91,11 @@ sealed class QuadrupleCrossingProtean(BossModule module) : Components.GenericBai
     public override void DrawArenaForeground(int pcSlot, Actor pc)
     {
         base.DrawArenaForeground(pcSlot, pc);
+        var spot = JapaneseSpot(_roles[Raid.Members[pcSlot].ContentId]);
+        if (spot != null)
+        {
+            Arena.ZoneCircleOutline(spot.Value, 0.7f, Colors.Safe);
+        }
         if (_clone != null && CurrentBaits.Count == 0)
             Arena.Actor(_clone.Position + 10f * (_clone.Rotation + _jumpDirection).ToDirection(), _clone.Rotation, Colors.Object);
     }
@@ -75,6 +117,7 @@ sealed class QuadrupleCrossingProtean(BossModule module) : Components.GenericBai
             case (uint)AID.QuadrupleCrossingFirst:
                 Origin = spell.LocXZ;
                 _activation = Module.CastFinishAt(spell, 0.8d);
+                _seenJP = WorldState.CurrentTime;
                 break;
             case (uint)AID.LeapingQuadrupleCrossingBossL:
             case (uint)AID.LeapingQuadrupleCrossingBossR:
