@@ -16,6 +16,19 @@ sealed class GrotesquerieAct2(BossModule module) : Components.GenericTowers(modu
     private readonly int[] _position = new int[8];
     private readonly int[] _playerAssignedSpawnIndex = [-1, -1, -1, -1, -1, -1, -1, -1]; // which player slot should soak which spawn index (-1 = no assignment)
 
+    // When the movement logic may head for the own tower. The towers show up long before they are due and carry no time, so the
+    // stock hints walked to them at once: first and second in line ran out to their outer tower about 9s before their tether and
+    // 25s before the soak (own pull 2026-12-07 17:44: 15.5 from the partner when the tether formed, it never resolved).
+    // Timeline, T = the moment the "in line" debuff runs out and the tether appears (own recordings and 60 Japanese kills):
+    //   third and fourth in line soak first, at T-4.3 to T-2.6, then stand in the middle for the tether;
+    //   first and second in line stand in the middle until T, resolve the tether (about 3s), then soak at T+16 or later.
+    private readonly DateTime[] _lineExpire = new DateTime[8];
+    private readonly bool[] _tetherSeen = new bool[8];
+    private readonly DateTime[] _tetherGoneAt = new DateTime[8];
+    private const double EarlySoakLead = 7d;   // third/fourth: leave the middle this long before T
+    private const double AfterTether = 0.5d;   // first/second: this long after the own tether is gone
+    private const double NoTetherFallback = 6d; // first/second: if no tether was ever seen, this long after T
+
     public override void OnStatusGain(Actor actor, ref ActorStatus status)
     {
         var slot = Raid.FindSlot(actor.InstanceID);
@@ -37,6 +50,17 @@ sealed class GrotesquerieAct2(BossModule module) : Components.GenericTowers(modu
             _position[slot] = 3;
         else if (status.ID == (uint)SID.FourthInLine)
             _position[slot] = 4;
+
+        if (status.ID is (uint)SID.FirstInLine or (uint)SID.SecondInLine or (uint)SID.ThirdInLine or (uint)SID.FourthInLine)
+        {
+            _lineExpire[slot] = status.ExpireAt;
+            _tetherSeen[slot] = false;
+            _tetherGoneAt[slot] = default;
+        }
+        else if (status.ID is (uint)SID.UnbreakableFlesh0 or (uint)SID.UnbreakableFlesh1)
+        {
+            _tetherSeen[slot] = true;
+        }
 
         if (_alphaBeta[slot] >= 0 && _position[slot] > 0)
         {
@@ -60,6 +84,54 @@ sealed class GrotesquerieAct2(BossModule module) : Components.GenericTowers(modu
 
         if (status.ID is (uint)SID.FirstInLine or (uint)SID.SecondInLine or (uint)SID.ThirdInLine or (uint)SID.FourthInLine)
             _position[slot] = 0;
+
+        if (status.ID is (uint)SID.UnbreakableFlesh0 or (uint)SID.UnbreakableFlesh1)
+            _tetherGoneAt[slot] = WorldState.CurrentTime;
+    }
+
+    private bool TooEarlyForOwnTower(int slot)
+    {
+        var spawnIndex = _playerAssignedSpawnIndex[slot];
+        if (spawnIndex < 0 || _lineExpire[slot] == default)
+        {
+            return false;
+        }
+        var now = WorldState.CurrentTime;
+        // tower order: spawn 0 and 1 of each set belong to third and fourth in line, 2 and 3 to first and second
+        if (spawnIndex % 4 < 2)
+        {
+            return now < _lineExpire[slot].AddSeconds(-EarlySoakLead);
+        }
+        if (_tetherGoneAt[slot] != default)
+        {
+            return now < _tetherGoneAt[slot].AddSeconds(AfterTether);
+        }
+        return _tetherSeen[slot] || now < _lineExpire[slot].AddSeconds(NoTetherFallback);
+    }
+
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        if (slot is < 0 or >= 8 || !TooEarlyForOwnTower(slot))
+        {
+            base.AddAIHints(slot, actor, assignment, hints);
+            return;
+        }
+        // not yet: for the movement logic the own tower is one to stay out of, like everyone else's
+        var towers = CollectionsMarshal.AsSpan(Towers);
+        var own = -1;
+        for (var i = 0; i < towers.Length; ++i)
+        {
+            if (!towers[i].ForbiddenSoakers[slot])
+            {
+                own = i;
+                towers[i].ForbiddenSoakers.Set(slot);
+            }
+        }
+        base.AddAIHints(slot, actor, assignment, hints);
+        if (own >= 0)
+        {
+            CollectionsMarshal.AsSpan(Towers)[own].ForbiddenSoakers.Clear(slot);
+        }
     }
 
     // returns which tower (0-7) a player should soak based on their debuffs
