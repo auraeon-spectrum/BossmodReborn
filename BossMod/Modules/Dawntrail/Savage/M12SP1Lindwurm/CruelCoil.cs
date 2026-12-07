@@ -12,6 +12,8 @@ sealed class CruelCoil(BossModule module) : BossComponent(module)
     private static readonly AOEShapeCircle _centerTower = new(0.5f);
     private static readonly AOEShapeCircle _oppositeTower = new(1.75f);
     private static readonly float _oppositeTowerOffset = 7.25f;
+    private static readonly AOEShapeDonut _ringForAI = new(8.2f, 14.25f); // starts 0.55 inside the ring, so the AI does not wait on its rim
+    private DateTime _coilSeen; // last turn or gap; the ring is treated as present for 8s after it (it turns every 4.9s)
 
     private readonly DateTime[] _betaExpiry = new DateTime[8];
     private readonly bool[] _hasUnbreakableFlesh = new bool[8];
@@ -66,6 +68,7 @@ sealed class CruelCoil(BossModule module) : BossComponent(module)
         if (spell.Action.ID == (uint)AID.Skinsplitter0)
         {
             _nextSplit = WorldState.FutureTime(4.9d); // the coil turns every 5 s
+            _coilSeen = WorldState.CurrentTime;
             _active = false;
             UpdateArena();
         }
@@ -73,6 +76,7 @@ sealed class CruelCoil(BossModule module) : BossComponent(module)
         else if (spell.Action.ID == (uint)AID.Constrictor3)
         {
             _active = false;
+            _coilSeen = default;
             Arena.Bounds = M12SLindwurm.DefaultBounds;
         }
     }
@@ -92,6 +96,7 @@ sealed class CruelCoil(BossModule module) : BossComponent(module)
         if (index is >= 0x02 and <= 0x09 && state == 0x00010001u)
         {
             _active = true;
+            _coilSeen = WorldState.CurrentTime;
             _gapShownAt = WorldState.CurrentTime;
             UpdateArena(index);
         }
@@ -170,16 +175,21 @@ sealed class CruelCoil(BossModule module) : BossComponent(module)
                 hints.AddGoalSpot(spot, 1f);
             }
         }
-        if (_active)
-            // the ring only hurts when the coil turns; giving it that time lets the path go out through the gap
-            if (_config.Act2TetherBreak && _nextSplit > WorldState.CurrentTime)
+        if (_active || _coilSeen != default && WorldState.CurrentTime < _coilSeen.AddSeconds(8d))
+        {
+            // The ring hurts when the coil turns: Skinsplitter hits 0.4s and 1.0s after the turn starts, and the next gap only shows 1.7s
+            // after it. The stock code had no zone at all in between (own pull 2026-12-07 22:55: a tower was dropped under the character
+            // when its beta tether resolved, it stepped off the tower outwards to 9.1 from the middle with nothing in the way, and the
+            // second hit killed it). So: while a gap is showing, the ring may be crossed until the next turn; otherwise it is closed now.
+            if (_active && _config.Act2TetherBreak && _nextSplit > WorldState.CurrentTime)
             {
-                hints.AddForbiddenZone(_skinsplitterDonut, Arena.Center, default, _nextSplit);
+                hints.AddForbiddenZone(_ringForAI, Arena.Center, default, _nextSplit);
             }
             else
             {
-                hints.AddForbiddenZone(_skinsplitterDonut, Arena.Center);
+                hints.AddForbiddenZone(_ringForAI, Arena.Center);
             }
+        }
     }
 
     private void UpdateArena(int openingIndex = 0)
