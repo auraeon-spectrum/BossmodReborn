@@ -13,7 +13,24 @@ sealed class Intermission(BossModule module) : BossComponent(module)
     }
 }
 
-sealed class BlueShockwave(BossModule module) : Components.TankSwap(module, (uint)AID.BlueShockwaveVisual1, (uint)AID.BlueShockwave, (uint)AID.BlueShockwave, 1.2d, 5.2d, new AOEShapeCone(100f, 50f.Degrees()));
+// The tanks carry the two cones to the north corners while everyone else stays in the middle. 50 Japanese Summoner kills (132 casts): the Summoner
+// is 1.8 from the centre 4s into the cast and stays there, the tanks are 21 out by then, and a cone hit the Summoner 5 times.
+// Avoiding the cone from the start of the cast runs from something that is about to be carried away (in the recorded pulls the character was
+// 8-9 from the party two seconds in, alone). So a non-tank only avoids a cone during its last 1.5s, when it still points at the party only if
+// the tank did not move.
+sealed class BlueShockwave(BossModule module) : Components.TankSwap(module, (uint)AID.BlueShockwaveVisual1, (uint)AID.BlueShockwave, (uint)AID.BlueShockwave, 1.2d, 5.2d, new AOEShapeCone(100f, 50f.Degrees()))
+{
+    private const double LateDodge = 1.5d;
+
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        if (Ex5Game8.Config.TankbusterLateGame8 && actor.Role != Role.Tank && CurrentBaits.Count != 0 && CurrentBaits.Ref(0).Activation > WorldState.FutureTime(LateDodge))
+        {
+            return;
+        }
+        base.AddAIHints(slot, actor, assignment, hints);
+    }
+}
 sealed class ChokingGrasp(BossModule module) : Components.SimpleAOEGroups(module, [(uint)AID.ChokingGraspAOE1, (uint)AID.ChokingGraspAOE2], Rect)
 {
     public static readonly AOEShapeRect Rect = new(24f, 3f);

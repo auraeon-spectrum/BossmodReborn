@@ -20,6 +20,9 @@ public sealed class Ex5NecronConfig : ConfigNode
 
     [PropertyDisplay("Fear of Death: Game8 spots for the two ranged", tooltip: "Both ranged spread on the south side while the pools and hands appear: R1 about (95.7, 111), R2 about (104, 110.5). Also used by AI.")]
     public bool FearOfDeathGame8 = true;
+
+    [PropertyDisplay("Blue Shockwave: non-tanks stay put until the cone is about to land", tooltip: "The tanks carry the tankbuster cones to the north corners and the party stays in the middle (Japanese kills: the Summoner is 1.8 from the centre 4 seconds into the cast). With this on, AI only avoids a cone during its last 1.5 seconds instead of from the start of the cast.")]
+    public bool TankbusterLateGame8 = true;
 }
 
 // Where the Summoner stood still (at least 4s within 1.5 units) in Japanese kills on FFLogs, keyed by the enemy cast that had just started.
@@ -185,7 +188,10 @@ sealed class SmiteOfGloomGame8(BossModule module) : BossComponent(module)
 // Waymarks (macro): A B C D are the pairs' inner spots, 1 2 3 4 the outer ones. 50 Summoner kills: at the cone the Summoner stood on C (98) or 3 (97)
 // in 195 of 201, pairs and light parties alike, and the physical ranged on B or 2 the same way (137 of 139). Inner or outer follows the Aetherblight
 // that resolves with the cone (donut / side lines -> inner, circle / middle line -> outer; 139 of 139).
-// A Blight (5s cast, cone at 7s): the Summoner is on the marker 2.5s after the cast starts. A Season (cone at 18.4s): 2.2s before the cone.
+// A Blight (5s cast, cone at 7s): the Summoner is on the marker 2.5s after the cast starts. A Season (cone at 18.4s) is a row of Aetherblights
+// first; the pair takes its inner or outer waymark for each of them. Recorded pull: the healer used Rescue to put the character on the pair's
+// waymark twice (while it shadowed the tank walking back from his tankbuster corner instead of waiting on the waymark like the rest of the group,
+// and 13s before a Season cone while it stood elsewhere), so the waymark is held from 1s into the cast.
 sealed class ShockwaveGame8(BossModule module) : BossComponent(module)
 {
     private readonly Ex5NecronConfig _config = Service.Config.Get<Ex5NecronConfig>();
@@ -195,7 +201,6 @@ sealed class ShockwaveGame8(BossModule module) : BossComponent(module)
     private static readonly WPos[] _outer = [new(92.4f, 98.4f), new(107.6f, 98.4f)]; // waymarks 2, 3
     private static readonly AOEShapeCone _inPartnerCone = new(100f, 7f.Degrees()); // the pair cone is 20 degrees wide, the light party one 30
     private DateTime _seenAt;
-    private bool _season;
 
     public override bool KeepOnPhaseChange => true;
 
@@ -204,7 +209,6 @@ sealed class ShockwaveGame8(BossModule module) : BossComponent(module)
         if (spell.Action.ID is (uint)AID.TwofoldBlight or (uint)AID.FourfoldBlight or (uint)AID.TheSecondSeason or (uint)AID.TheFourthSeason)
         {
             _seenAt = WorldState.CurrentTime;
-            _season = spell.Action.ID is (uint)AID.TheSecondSeason or (uint)AID.TheFourthSeason;
         }
     }
 
@@ -220,8 +224,7 @@ sealed class ShockwaveGame8(BossModule module) : BossComponent(module)
         {
             return null;
         }
-        var now = WorldState.CurrentTime;
-        if (now < _seenAt.AddSeconds(1d) || _season && now < baits[0].Activation.AddSeconds(-5d))
+        if (WorldState.CurrentTime < _seenAt.AddSeconds(1d))
         {
             return null;
         }
@@ -282,10 +285,23 @@ sealed class ShockwaveGame8(BossModule module) : BossComponent(module)
         }
         if (Marker(assignment) is WPos marker)
         {
-            // stay inside the partner's cone and, inside it, prefer the pair's waymark
-            var origin = Module.PrimaryActor.Position;
-            hints.AddForbiddenZone(_inPartnerCone.InvertedDistance(origin, Angle.FromDirection(partner.pos - origin)), partner.activation);
-            hints.GoalZones.Add(AIHints.GoalProximity(marker, 30f, 20f));
+            // Hold the pair's waymark and let the cone come to it. Only when nobody who carries a cone is at the waymark with 2.5s to go,
+            // step into the partner's cone instead.
+            var atMarker = false;
+            var baits = Module.FindComponent<Shockwave>()!.CurrentBaits;
+            for (var i = 0; i < baits.Count; ++i)
+            {
+                atMarker |= (baits[i].Target.Position - marker).LengthSq() <= 4f;
+            }
+            if (!atMarker && WorldState.CurrentTime >= partner.activation.AddSeconds(-2.5d))
+            {
+                var origin = Module.PrimaryActor.Position;
+                hints.AddForbiddenZone(_inPartnerCone.InvertedDistance(origin, Angle.FromDirection(partner.pos - origin)), partner.activation);
+            }
+            else
+            {
+                hints.AddGoalSpot(marker, 1.5f, partner.activation);
+            }
         }
         else
         {
