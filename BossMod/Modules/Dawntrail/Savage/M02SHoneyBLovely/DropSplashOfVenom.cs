@@ -22,8 +22,12 @@ sealed class DropSplashOfVenom(BossModule module) : Components.UniformStackSprea
     private static readonly PartyRolesConfig _roles = Service.Config.Get<PartyRolesConfig>();
     private const double SeenReaction = 1d;    // nobody drifts to their side the frame a cast bar appears
     private const double ResolveReaction = 0.4d;
-    private const float D = 11.3f; // 16 along a diagonal
-    private static readonly WDir[] _spreadTwist = [new(0f, -16f), new(0f, 16f), new(-16f, 0f), new(16f, 0f), new(-D, D), new(D, D), new(-D, -D), new(D, -D)];
+    // Spread after Tempting Twist: eight poison clouds (8 radius) land with it, four around the middle and one on each cardinal 16 out,
+    // so the only room is four pockets on the diagonals and every pocket has to hold two players. A spot in the middle of a pocket
+    // leaves the second player nothing (own pull 19:53: the main tank stood 3.3 from it). Each pocket has two ends about 10 apart:
+    // tanks take the north ends, healers the east/west ends of the southern pockets, DPS the other end (what the party did in that
+    // pull, and one of the two arrangements in the 15 kills, where the two players of a pocket stand 7.8-14.3 apart, median 9.9).
+    private static readonly WDir[] _spreadTwist = [new(-9f, -16.5f), new(9f, -16.5f), new(-16f, 9f), new(16f, 9f), new(-9f, 16.5f), new(9f, 16.5f), new(-16f, -9f), new(16f, -9f)];
     private static readonly WDir[] _spreadBeeline = [new(-4.5f, -5f), new(4.5f, -5f), new(-4.5f, 14f), new(4.5f, 14f), new(-4.5f, 4.6f), new(4.5f, 4.6f), new(-4.8f, -14.8f), new(4.8f, -14.8f)];
     private static readonly WDir[] _pairTwist = [new(-10f, -10f), new(10f, -10f), new(-10f, 10f), new(10f, 10f), new(-10f, 10f), new(10f, 10f), new(-10f, -10f), new(10f, -10f)];
     private static readonly WDir[] _pairBeeline = [new(-4.3f, -4.6f), new(4.3f, -4.6f), new(-4.4f, 4.8f), new(4.3f, 4.7f), new(-4.4f, 4.8f), new(4.3f, 4.7f), new(-4.3f, -4.6f), new(4.3f, -4.6f)];
