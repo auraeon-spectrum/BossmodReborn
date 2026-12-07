@@ -2,8 +2,23 @@ namespace BossMod.Dawntrail.Extreme.Ex6GuardianArkveld;
 
 sealed class Roar(BossModule module) : Components.RaidwideCasts(module, [(uint)AID.Roar1, (uint)AID.Roar2, (uint)AID.Roar3]);
 sealed class ForgedFury(BossModule module) : Components.RaidwideCasts(module, [(uint)AID.ForgedFury1, (uint)AID.ForgedFury2, (uint)AID.ForgedFury3]);
-sealed class WhiteFlash(BossModule module) : Components.StackWithCastTargets(module, (uint)AID.WhiteFlash, 6f, 4, 4);
-sealed class Dragonspark(BossModule module) : Components.StackWithCastTargets(module, (uint)AID.Dragonspark, 6f, 4, 4);
+sealed class WhiteFlash(BossModule module) : Components.StackWithCastTargets(module, (uint)AID.WhiteFlash, 6f, 4, 4)
+{
+    public override void OnCastStarted(Actor caster, ActorCastInfo spell)
+    {
+        base.OnCastStarted(caster, spell);
+        Ex6Game8.AssignLightParties(Module, this);
+    }
+}
+
+sealed class Dragonspark(BossModule module) : Components.StackWithCastTargets(module, (uint)AID.Dragonspark, 6f, 4, 4)
+{
+    public override void OnCastStarted(Actor caster, ActorCastInfo spell)
+    {
+        base.OnCastStarted(caster, spell);
+        Ex6Game8.AssignLightParties(Module, this);
+    }
+}
 sealed class WildEnergy(BossModule module) : Components.SpreadFromCastTargets(module, (uint)AID.WildEnergy, 6f);
 sealed class WyvernsRadianceGuardianResonanceCircle(BossModule module) : Components.SimpleAOEGroups(module, [(uint)AID.WyvernsRadianceCircle, (uint)AID.GuardianResonanceAOE], 6f);
 sealed class WyvernsRadianceChainbladeCharge(BossModule module) : Components.SimpleAOEs(module, (uint)AID.WyvernsRadianceChainbladeCharge, 12f);

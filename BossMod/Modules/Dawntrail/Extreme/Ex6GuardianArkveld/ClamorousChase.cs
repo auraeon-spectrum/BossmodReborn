@@ -8,6 +8,10 @@ sealed class ClamorousChaseBait(BossModule module) : Components.GenericBaitAway(
     private bool isCCW;
     private bool active;
     public bool IconsAssigned;
+    private DateTime _seenAt;
+
+    // the party macro is the 'Circle' strategy
+    private Ex6GuardianArkveldConfig.LimitCutStrategy Strategy => _config.LimitCutGame8 ? Ex6GuardianArkveldConfig.LimitCutStrategy.Circle : _config.LimitCutHints;
 
     public override void Update()
     {
@@ -15,7 +19,7 @@ sealed class ClamorousChaseBait(BossModule module) : Components.GenericBaitAway(
         {
             return;
         }
-        switch (_config.LimitCutHints)
+        switch (Strategy)
         {
             case Ex6GuardianArkveldConfig.LimitCutStrategy.Circle:
                 AddBaits(4);
@@ -63,7 +67,7 @@ sealed class ClamorousChaseBait(BossModule module) : Components.GenericBaitAway(
     {
         if (o > 0)
         {
-            switch (_config.LimitCutHints)
+            switch (Strategy)
             {
                 case Ex6GuardianArkveldConfig.LimitCutStrategy.Circle:
                     if (o <= NumCasts + 4 && o > NumCasts)
@@ -72,10 +76,10 @@ sealed class ClamorousChaseBait(BossModule module) : Components.GenericBaitAway(
                         {
                             WPos pos = o switch
                             {
-                                1 or 5 => new(80f, 100f),
-                                2 or 6 => new(100f, 120f),
-                                3 or 7 => new(120f, 100f),
-                                _ => new(100f, 80f)
+                                1 or 5 => new(81.5f, 100f),
+                                2 or 6 => new(100f, 118.5f),
+                                3 or 7 => new(118.5f, 100f),
+                                _ => new(100f, 81.5f)
                             };
                             return pos;
                         }
@@ -83,10 +87,10 @@ sealed class ClamorousChaseBait(BossModule module) : Components.GenericBaitAway(
                         {
                             WPos pos = o switch
                             {
-                                1 or 5 => new(120f, 100f),
-                                2 or 6 => new(100f, 120f),
-                                3 or 7 => new(80f, 100f),
-                                _ => new(100f, 80f)
+                                1 or 5 => new(118.5f, 100f),
+                                2 or 6 => new(100f, 118.5f),
+                                3 or 7 => new(81.5f, 100f),
+                                _ => new(100f, 81.5f)
                             };
                             return pos;
                         }
@@ -105,7 +109,7 @@ sealed class ClamorousChaseBait(BossModule module) : Components.GenericBaitAway(
 
     public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
     {
-        if (!active)
+        if (!active || WorldState.CurrentTime < _seenAt.AddSeconds(Ex6Game8.Reaction))
         {
             return;
         }
@@ -124,9 +128,11 @@ sealed class ClamorousChaseBait(BossModule module) : Components.GenericBaitAway(
             case (uint)AID.ClamorousChaseVisual1:
                 isCCW = true;
                 active = true;
+                _seenAt = WorldState.CurrentTime;
                 break;
             case (uint)AID.ClamorousChaseVisual2:
                 active = true;
+                _seenAt = WorldState.CurrentTime;
                 break;
         }
     }
