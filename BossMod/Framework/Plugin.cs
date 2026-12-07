@@ -33,6 +33,7 @@ public sealed class Plugin : IAsyncDalamudPlugin
     private WorldStateGameSync _wsSync = null!;
     private RotationModuleManager _rotation = null!;
     private AI.AIManager _ai = null!;
+    private DestinationLine _destLine = null!;
     private AI.Broadcast _broadcast = null!;
     private IPCProvider _ipc = null!;
     private DTRProvider _dtr = null!;
@@ -132,6 +133,7 @@ public sealed class Plugin : IAsyncDalamudPlugin
         _wsSync = new(_ws, _amex);
         _rotation = new(_rotationDB, _bossmod, _hints);
         _ai = new(_rotation, _amex, _movementOverride);
+        _destLine = new(_ws, _bossmod, _hints);
         _broadcast = new();
         _ipc = new(_bossmod, _hints, _rotation, _amex, _movementOverride, _ai, _hintsBuilder.Obstacles);
         _dtr = new(_rotation, _ai);
@@ -330,6 +332,7 @@ public sealed class Plugin : IAsyncDalamudPlugin
         _amex.QueueManualActions();
         _rotation.Update(_amex.AnimationLockDelayEstimate, _movementOverride.IsMoving(), Service.Condition[ConditionFlag.DutyRecorderPlayback]);
         _ai.Update();
+        _destLine.Update();
         _broadcast.Update();
         _amex.FinishActionGather();
 

@@ -39,6 +39,9 @@ public sealed class BossModuleConfig : ConfigNode
     [PropertyDisplay("Enable radar", separator: true)]
     public bool EnableRadar = true;
 
+    [PropertyDisplay("Draw a line from your character to the spot the movement logic wants", tooltip: "Shown in the 3D world during boss fights, also while AI movement is off. It is the spot the automovement would walk to right now: a mechanic position, a dodge or a Japanese-strat spot. No line means you are fine where you stand.")]
+    public bool ShowDestinationLine = true;
+
     [PropertyDisplay("Enable projecting radar into the 3D world")]
     public bool ProjectRadarInto3DWorld = false;
 
