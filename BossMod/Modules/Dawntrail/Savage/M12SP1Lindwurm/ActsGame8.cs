@@ -130,18 +130,23 @@ sealed class VenomousScourgeGame8(BossModule module) : BossComponent(module)
 // Curtain Call, after the five puddle drops (those are walked by Act1PuddlesGame8 with its own path).
 // One role gets Bursting Grotesquerie (spread, must stay out of Ravenous Reach), the other Rotting Flesh (must be hit by it).
 // Each group lines up north to south on its own side, about 9 from the centre line: MT/M1, OT/M2, H1/R1, H2/R2 (same row order as Act 1).
-// Then everyone meets in the middle and breaks the chains; the Summoner in the R2 slot ran to the south-east corner in every kill.
+// Then everyone meets in the middle and breaks the chains by job group: tanks north-west, healers south-west, melee north-east,
+// and both ranged south-east (the caster to the corner in 56 of 56 kills, the physical ranged due east-south-east in 55 of 56).
+// The chained players leave the middle about 0.7s after the chain appears.
 sealed class CurtainCallGame8(BossModule module) : BossComponent(module)
 {
     private static readonly WDir[] _rows = [new(8.5f, 87.2f), new(10f, 96.5f), new(9.6f, 104.8f), new(8.8f, 113.2f)];
     private static readonly AOEShapeCone _reach = new(35f, 60f.Degrees());
     private static readonly WPos _chainBreakR2 = new(115f, 112f);
+    private static readonly WPos _chainBreakR1 = new(114f, 104f);
+    private const double ChainReaction = 0.7d; // the chain has to be on screen before anyone runs from it
 
     private readonly M12SLindwurmConfig _config = Service.Config.Get<M12SLindwurmConfig>();
     private readonly PartyRolesConfig _roles = Service.Config.Get<PartyRolesConfig>();
     private BitMask _bursting;
     private BitMask _rotting;
     private BitMask _chained;
+    private readonly DateTime[] _chainedAt = new DateTime[PartyState.MaxPartySize];
     private bool _active;
     private bool _chains;
     private int _drops;
@@ -210,6 +215,7 @@ sealed class CurtainCallGame8(BossModule module) : BossComponent(module)
                 break;
             case (uint)SID.UnbreakableFlesh0:
                 _chained.Set(slot);
+                _chainedAt[slot] = WorldState.CurrentTime;
                 break;
         }
     }
@@ -278,8 +284,13 @@ sealed class CurtainCallGame8(BossModule module) : BossComponent(module)
             // never send a spread player into the cone, or a Rotting Flesh player out of it
             return InReach(pos) == _rotting[slot] ? (pos, _resolveAt) : null;
         }
-        if (_chains && !_active && _chained[slot] && assignment == PartyRolesConfig.Assignment.R2)
-            return (_chainBreakR2, WorldState.FutureTime(2d));
+        if (_chains && !_active && _chained[slot] && WorldState.CurrentTime >= _chainedAt[slot].AddSeconds(ChainReaction))
+        {
+            if (assignment == PartyRolesConfig.Assignment.R2)
+                return (_chainBreakR2, WorldState.FutureTime(2d));
+            if (assignment == PartyRolesConfig.Assignment.R1)
+                return (_chainBreakR1, WorldState.FutureTime(2d));
+        }
         return null;
     }
 
@@ -293,7 +304,7 @@ sealed class CurtainCallGame8(BossModule module) : BossComponent(module)
     {
         if (Spot(slot, assignment) is var spot && spot != null)
             hints.AddGoalSpot(spot.Value.pos, 1f, spot.Value.deadline);
-        else if (_config.CurtainCallGame8 && _chains && !_chained[slot] && WorldState.CurrentTime < _gatherUntil)
+        else if (_config.CurtainCallGame8 && _chains && (_chained[slot] ? WorldState.CurrentTime < _chainedAt[slot].AddSeconds(ChainReaction) : WorldState.CurrentTime < _gatherUntil))
             hints.GoalZones.Add(AIHints.GoalProximity(Arena.Center, 30f, 20f)); // meet in the middle before the chains appear
     }
 
