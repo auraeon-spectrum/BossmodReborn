@@ -255,6 +255,7 @@ public class GenericBaitAway(BossModule module, uint aid = default, bool alwaysD
             {
                 hints.AddForbiddenZone(bait.Shape, BaitOrigin(ref bait), bait.Rotation, bait.Activation,
                     arenaProjectionLayer: ArenaProjectionLayerForAI(bait.ResolveArenaProjectionLayer(Module), bait.RestrictToArenaProjectionLayer));
+                hints.MarkLastZoneAsAlly();
             }
             else
             {
@@ -332,6 +333,7 @@ public class GenericBaitAway(BossModule module, uint aid = default, bool alwaysD
             }
 
             hints.AddForbiddenZone(zone, bait.Activation, arenaProjectionLayer: aiLayer);
+            hints.MarkLastZoneAsAlly();
         }
     }
 

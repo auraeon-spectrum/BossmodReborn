@@ -9,6 +9,7 @@ public static class GoalSpotExtensions
     public static void AddGoalSpot(this AIHints hints, WPos spot, float radius, DateTime deadline = default)
     {
         hints.GoalZones.Add(AIHints.GoalProximity(spot, 30f, 20f));
+        hints.RoleSpots.Add((spot, radius));
         hints.AddForbiddenZone(new SDInvertedCircle(spot, radius), deadline);
     }
 }

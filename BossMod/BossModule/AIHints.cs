@@ -163,6 +163,11 @@ public sealed class AIHints
     // AI will try to move in such a way to avoid standing in any forbidden zone after its activation or outside of some restricted zone after its activation, even at the cost of uptime
     public readonly List<(ShapeDistance shapeDistance, DateTime activation, ulong Source)> ForbiddenZones = [];
 
+    // spots a mechanic assigns to this player by party role (see GoalSpotExtensions.AddGoalSpot)
+    public readonly List<(WPos spot, float radius)> RoleSpots = [];
+    // forbidden zones that follow another player's live position (their spread circle, their bait, where the own bait would clip them)
+    private readonly HashSet<ShapeDistance> _allyZones = new(ReferenceEqualityComparer.Instance);
+
     // positioning: list of goal functions
     // AI will try to move to reach non-forbidden point with highest goal value (sum of values returned by all functions)
     // guideline: rotation modules should return 1 if it would use single-target action from that spot, 2 if it is also a positional, 3 if it would use aoe that would hit minimal viable number of targets, +1 for each extra target
@@ -240,6 +245,8 @@ public sealed class AIHints
         SpinDirection = null;
         InteractWithTarget = null;
         ForbiddenZones.Clear();
+        RoleSpots.Clear();
+        _allyZones.Clear();
         GoalZones.Clear();
         GoalZonesEnabled = true;
         TemporaryObstacles.Clear();
@@ -379,6 +386,36 @@ public sealed class AIHints
     public void AddForbiddenZone(AOEShape shape, WPos origin, Angle rot = default, DateTime activation = default, ulong source = default, int? arenaProjectionLayer = null)
         => ForbiddenZones.Add((ClipToArenaProjectionLayer(shape.Distance(origin, rot), arenaProjectionLayer), activation, source));
 
+    // call right after AddForbiddenZone for a zone that is drawn around another player's current position
+    public void MarkLastZoneAsAlly()
+    {
+        if (ForbiddenZones.Count > 0)
+            _allyZones.Add(ForbiddenZones[^1].shapeDistance);
+    }
+
+    // With a role spot, the player stands on it and the others go to theirs. A zone that follows someone else's position and covers
+    // the spot (a neighbour walking past on the way to their own spot) would leave no safe cell and send the character wandering,
+    // so such zones are dropped; zones that do not touch the spot, and every real AOE, stay.
+    private void DropAllyZonesOverRoleSpots()
+    {
+        if (RoleSpots.Count == 0 || _allyZones.Count == 0)
+            return;
+        for (var i = ForbiddenZones.Count - 1; i >= 0; --i)
+        {
+            var zone = ForbiddenZones[i].shapeDistance;
+            if (!_allyZones.Contains(zone))
+                continue;
+            foreach (var (spot, radius) in RoleSpots)
+            {
+                if (zone.Distance(spot) < radius + 0.5f)
+                {
+                    ForbiddenZones.RemoveAt(i);
+                    break;
+                }
+            }
+        }
+    }
+
     public void AddPredictedDamage(BitMask players, DateTime activation, PredictedDamageType type = PredictedDamageType.Raidwide) => PredictedDamage.Add(new(players, activation, type));
 
     public void AddSpecialMode(SpecialMode mode, DateTime activation, DateTime finish = default)
@@ -408,6 +445,7 @@ public sealed class AIHints
             PotentialTargets.Sort(static (b, a) => a.Priority.CompareTo(b.Priority));
         }
         HighestPotentialTargetPriority = PotentialTargets.Count > 0 ? Math.Max(0, PotentialTargets[0].Priority) : 0;
+        DropAllyZonesOverRoleSpots();
         if (ForbiddenZones.Count > 1)
         {
             SortHelpers.SortForbiddenZonesByActivation(ForbiddenZones);

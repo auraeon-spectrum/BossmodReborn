@@ -399,6 +399,7 @@ public abstract class GenericStackSpread(BossModule module, bool raidwideOnResol
             {
                 hints.AddForbiddenZone(new SDCircle(t.Position.Quantized(), s.Radius + ExtraAISpreadThreshold), s.Activation,
                     arenaProjectionLayer: ArenaProjectionLayerForAI(s.ResolveArenaProjectionLayer(Module), s.RestrictToArenaProjectionLayer));
+                hints.MarkLastZoneAsAlly();
             }
             else
             {
@@ -425,6 +426,7 @@ public abstract class GenericStackSpread(BossModule module, bool raidwideOnResol
 
                     hints.AddForbiddenZone(new SDCircle(p.Position.Quantized(), radius + ExtraAISpreadThreshold), act,
                         arenaProjectionLayer: ArenaProjectionLayerForAI(s.ResolveArenaProjectionLayer(Module), s.RestrictToArenaProjectionLayer));
+                    hints.MarkLastZoneAsAlly();
                 done:
                     ;
                 }
@@ -524,6 +526,7 @@ public abstract class GenericStackSpread(BossModule module, bool raidwideOnResol
                 // double radius if stack target to prevent standing next to other stack markers or overlapping them
                 hints.AddForbiddenZone(new SDCircle(targetPos, !isStackTarget ? radius : 2f * radius), act,
                     arenaProjectionLayer: ArenaProjectionLayerForAI(s.ResolveArenaProjectionLayer(Module), s.RestrictToArenaProjectionLayer));
+                hints.MarkLastZoneAsAlly();
             }
         }
 
