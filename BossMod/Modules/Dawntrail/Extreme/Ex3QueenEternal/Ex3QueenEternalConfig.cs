@@ -27,4 +27,10 @@ sealed class Ex3QueenEternalConfig() : ConfigNode()
 
     [PropertyDisplay("Gravitational Empire: Game8 spots for defamation and cone tether", tooltip: "Defamation: ranged go south of their own platform, others off its outer edge. Cone tether: north of your own platform, DPS outside, tanks and healers inside. Also used by AI.")]
     public bool GravitationalEmpireGame8 = true;
+
+    [PropertyDisplay("Weighty Blow: AI hides behind the rocks clockwise from north-west", tooltip: "Macro: start north-west, go clockwise. The order is worked out from the rocks that actually landed on your platform, and the character moves on half a second after each blow (15 Japanese kills: north-west, north-east, south-east, south-west in all of them). If two or more of the others on your platform already hide behind a different rock, it goes with them.")]
+    public bool WeightyBlowGame8 = true;
+
+    [PropertyDisplay("Absolute Authority: party macro (flares leave the stack, fixed pairs)", tooltip: "Flare players leave the stack toward their pair's corner (D1/MT north-west, D2/ST north-east, D3/H1 south-west, D4/H2 south-east) even when 'ignore flares' above is on, and the two-player stack afterwards is taken with that partner. Taken from the macro only: none of the 15 Japanese kills checked reached this mechanic.")]
+    public bool AbsoluteAuthorityGame8 = true;
 }

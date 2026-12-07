@@ -301,9 +301,162 @@ sealed class WeightyBlow(BossModule module) : Components.CastCounter(module, (ui
 {
     private readonly VirtualShiftEarth? _virtualShift = module.FindComponent<VirtualShiftEarth>();
     private readonly List<Actor> _boulders = [];
+    private readonly List<Actor> _placed = [];                  // every rock that landed on a platform, also after it is destroyed
+    private readonly List<(Actor rock, DateTime at)> _hit = []; // rocks a blow has reached
     private bool _activeBaits;
+    private DateTime _castAt;
 
     private const float HalfWidth = 1.5f;
+    private const float Reaction = 1f; // after the cast bar appears
+    private const float MoveOn = 0.5f; // after a blow has reached the rock
+    private const float Behind = 2.7f; // 15 Japanese kills: the Summoner stood straight south of the rock, 2.2 to 3.1 from its centre
+
+    // Macro: start north-west, go clockwise. 15 Japanese Summoner kills: every platform went NW, NE, SE, SW, hits 5.1 / 8.2 / 11.3 / 14.4s
+    // after the cast starts, players at the first rock by 2.5s and walking on right after each hit.
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        var spot = Spot(actor, assignment);
+        if (spot != null)
+        {
+            hints.AddGoalSpot(spot.Value, 1f, _castAt.AddSeconds(5.1d + 3.1d * (NumCasts / 2)));
+        }
+    }
+
+    private WPos? Spot(Actor actor, PartyRolesConfig.Assignment assignment)
+    {
+        if (!_activeBaits || !EarthGame8.Config.WeightyBlowGame8 || WorldState.CurrentTime < _castAt.AddSeconds(Reaction))
+        {
+            return null;
+        }
+        var side = EarthGame8.Side(assignment);
+        var west = !VirtualShiftEarth.OnPlatform(actor.Position) && side != 0 ? side < 0 : actor.Position.X < 100f;
+        var rock = PartyRock(actor, west, NextRock(west));
+        return rock == null ? null : HideSpot(rock);
+    }
+
+    private bool Spent(Actor rock, DateTime now)
+    {
+        for (var i = 0; i < _hit.Count; ++i)
+        {
+            if (_hit[i].rock == rock && now >= _hit[i].at.AddSeconds(MoveOn))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // first rock left on this platform, counted clockwise from north-west around the middle of the rocks that landed there
+    private Actor? NextRock(bool west)
+    {
+        float cx = 0f, cz = 0f;
+        var n = 0;
+        for (var i = 0; i < _placed.Count; ++i)
+        {
+            var p = _placed[i].Position;
+            if ((p.X < 100f) == west)
+            {
+                cx += p.X;
+                cz += p.Z;
+                ++n;
+            }
+        }
+        if (n == 0)
+        {
+            return null;
+        }
+        cx /= n;
+        cz /= n;
+        var now = WorldState.CurrentTime;
+        Actor? best = null;
+        var bestKey = float.MaxValue;
+        for (var i = 0; i < _boulders.Count; ++i)
+        {
+            var b = _boulders[i];
+            var p = b.Position;
+            if ((p.X < 100f) != west || Spent(b, now))
+            {
+                continue;
+            }
+            // degrees clockwise from due west: NW rock about 55, NE 125, SE 235, SW 305
+            var key = (MathF.Atan2(p.X - cx, cz - p.Z) * (180f / MathF.PI) + 450f) % 360f;
+            if (key < bestKey)
+            {
+                bestKey = key;
+                best = b;
+            }
+        }
+        return best;
+    }
+
+    // the rock left on this platform that a position is next to
+    private Actor? RockAt(WPos pos, bool west, DateTime now)
+    {
+        Actor? best = null;
+        var bestSq = 4.5f * 4.5f;
+        for (var i = 0; i < _boulders.Count; ++i)
+        {
+            var b = _boulders[i];
+            if ((b.Position.X < 100f) != west || Spent(b, now))
+            {
+                continue;
+            }
+            var d = (b.Position - pos).LengthSq();
+            if (d < bestSq)
+            {
+                bestSq = d;
+                best = b;
+            }
+        }
+        return best;
+    }
+
+    // Everyone on a platform has to hide behind the same rock, or two rocks are lost to one blow.
+    // If at least two of the others already stand at a different rock and nobody is at the macro's one, go with them.
+    private Actor? PartyRock(Actor actor, bool west, Actor? mine)
+    {
+        if (mine == null)
+        {
+            return null;
+        }
+        var now = WorldState.CurrentTime;
+        var party = Raid.WithoutSlot(false, true, true);
+        Actor? other = null;
+        int atMine = 0, atOther = 0;
+        for (var i = 0; i < _boulders.Count; ++i)
+        {
+            var b = _boulders[i];
+            if ((b.Position.X < 100f) != west || Spent(b, now))
+            {
+                continue;
+            }
+            var n = 0;
+            for (var j = 0; j < party.Length; ++j)
+            {
+                if (party[j] != actor && RockAt(party[j].Position, west, now) == b)
+                {
+                    ++n;
+                }
+            }
+            if (b == mine)
+            {
+                atMine = n;
+            }
+            else if (n > atOther)
+            {
+                atOther = n;
+                other = b;
+            }
+        }
+        return atOther >= 2 && atMine == 0 ? other : mine;
+    }
+
+    // straight south of the rock (the blows come from the north), kept on the platform
+    private static WPos HideSpot(Actor rock)
+    {
+        var cx = rock.Position.X < 100f ? 92f : 108f;
+        return new(Math.Clamp(rock.Position.X, cx - 3.5f, cx + 3.5f), Math.Clamp(rock.Position.Z + Behind, 86.5f, 101.5f));
+    }
 
     public override void AddHints(int slot, Actor actor, TextHints hints)
     {
@@ -332,6 +485,11 @@ sealed class WeightyBlow(BossModule module) : Components.CastCounter(module, (ui
     public override void DrawArenaForeground(int pcSlot, Actor pc)
     {
         Arena.Actors(_boulders, Colors.Object, true);
+        var hide = Spot(pc, EarthGame8.Roles[Raid.Members[pcSlot].ContentId]);
+        if (hide != null)
+        {
+            Arena.ZoneCircleOutline(hide.Value, 1f, Colors.Safe);
+        }
         if (_activeBaits)
         {
             var origin = BaitSource(pc);
@@ -346,6 +504,7 @@ sealed class WeightyBlow(BossModule module) : Components.CastCounter(module, (ui
         if (spell.Action.ID == (uint)AID.WeightyBlow)
         {
             _activeBaits = true;
+            _castAt = WorldState.CurrentTime;
         }
     }
 
@@ -355,12 +514,17 @@ sealed class WeightyBlow(BossModule module) : Components.CastCounter(module, (ui
         {
             case (uint)AID.MeteorImpactPlatform:
                 _boulders.Add(caster);
+                _placed.Add(caster);
                 break;
             case (uint)AID.WeightyBlowDestroy:
                 _boulders.Remove(caster);
                 break;
             case (uint)AID.WeightyBlowAOE:
                 ++NumCasts;
+                if (WorldState.Actors.Find(spell.MainTargetID) is Actor rock)
+                {
+                    _hit.Add((rock, WorldState.CurrentTime));
+                }
                 break;
         }
     }
