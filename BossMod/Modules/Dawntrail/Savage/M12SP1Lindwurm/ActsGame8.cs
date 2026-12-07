@@ -9,6 +9,7 @@ sealed class Act2Game8(BossModule module) : BossComponent(module)
     private readonly M12SLindwurmConfig _config = Service.Config.Get<M12SLindwurmConfig>();
     private bool _active;
     private BitMask _soaked;
+    private BitMask _tethered;
     private DateTime _until;
 
     public override void OnCastStarted(Actor caster, ActorCastInfo spell)
@@ -18,6 +19,7 @@ sealed class Act2Game8(BossModule module) : BossComponent(module)
             case (uint)AID.GrotesquerieAct2:
                 _active = true;
                 _soaked = default;
+                _tethered = default;
                 _until = WorldState.FutureTime(62d);
                 break;
             case (uint)AID.Constrictor3:
@@ -34,6 +36,12 @@ sealed class Act2Game8(BossModule module) : BossComponent(module)
             if (slot >= 0)
                 _soaked.Set(slot);
         }
+        if (_active && status.ID is (uint)SID.UnbreakableFlesh0 or (uint)SID.UnbreakableFlesh1)
+        {
+            var slot = Raid.FindSlot(actor.InstanceID);
+            if (slot >= 0)
+                _tethered.Set(slot);
+        }
     }
 
     public override void Update()
@@ -44,8 +52,10 @@ sealed class Act2Game8(BossModule module) : BossComponent(module)
 
     public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
     {
-        // only while still inside the ring: a player who left through the gap (tether break, outer towers) is not pulled back in
-        if (_config.Act2CentreGame8 && _active && !_soaked[slot] && (actor.Position - Arena.Center).LengthSq() < 81f)
+        // only while still inside the ring: a player who left through the gap (tether break, outer towers) is not pulled back in.
+        // The pull lasts until the player's own tether appears, not just until their tower: in 60 kills both ends of a pair stand
+        // in the middle (0.5 apart) when the tether forms, and the one pair that was 8 apart at that moment never broke it.
+        if (_config.Act2CentreGame8 && _active && !_tethered[slot] && (actor.Position - Arena.Center).LengthSq() < 81f)
             hints.GoalZones.Add(AIHints.GoalProximity(Arena.Center, 30f, 20f));
     }
 }

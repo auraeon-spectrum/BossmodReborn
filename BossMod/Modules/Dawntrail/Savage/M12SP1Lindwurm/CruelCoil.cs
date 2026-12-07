@@ -21,6 +21,10 @@ sealed class CruelCoil(BossModule module) : BossComponent(module)
     private Angle _knownDir; // middle of the coil body at the last opening seen; the gap is opposite
     private bool _haveDir;
     private DateTime _nextSplit;
+    private readonly DateTime[] _tetheredAt = new DateTime[8];
+    private DateTime _gapShownAt;
+    private const double TetherReaction = 0.8d; // 60 Japanese kills: a pair starts to separate 0.7-1.0s after its tether appears
+    private const double GapReaction = 0.4d;    // and nobody can head for a gap that is not on screen yet
 
     public override void OnStatusGain(Actor actor, ref ActorStatus status)
     {
@@ -31,6 +35,9 @@ sealed class CruelCoil(BossModule module) : BossComponent(module)
         var slot = Raid.FindSlot(actor.InstanceID);
         if (slot < 0 || slot >= 8)
             return;
+
+        if (status.ID is (uint)SID.UnbreakableFlesh0 or (uint)SID.UnbreakableFlesh1)
+            _tetheredAt[slot] = WorldState.CurrentTime;
 
         if (status.ID == (uint)SID.BondsOfFleshBeta)
             _betaExpiry[slot] = status.ExpireAt;
@@ -85,6 +92,7 @@ sealed class CruelCoil(BossModule module) : BossComponent(module)
         if (index is >= 0x02 and <= 0x09 && state == 0x00010001u)
         {
             _active = true;
+            _gapShownAt = WorldState.CurrentTime;
             UpdateArena(index);
         }
     }
@@ -141,22 +149,26 @@ sealed class CruelCoil(BossModule module) : BossComponent(module)
 
     public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
     {
-        if (_config.Act2TetherBreak && _haveDir && slot is >= 0 and < 8 && (_hasUnbreakableAlpha[slot] || _hasUnbreakableFlesh[slot]))
+        if (_config.Act2TetherBreak && slot is >= 0 and < 8 && (_hasUnbreakableAlpha[slot] || _hasUnbreakableFlesh[slot]))
         {
-            // In both recorded pulls the opening moved a quarter turn each time (map effect index 8, 6, 4, 2, ...), so while the ring is closed the next gap is known.
-            // Pairs that broke their tether stood about 20 apart: beta 7-8 from the middle on the body side, alpha 12-13 out in the gap.
-            var body = _active ? _knownDir : _knownDir + 90f.Degrees();
-            WPos spot;
-            if (_hasUnbreakableAlpha[slot])
+            // 60 Japanese kills: the pair is stacked in the middle when the tether appears, starts to separate 0.7-1.0s later and the
+            // tether breaks about 3s after it appeared at 19-20 apart, with the beta end 7.8 from the middle on the body side and the
+            // alpha end 11.2 out, standing in the gap. Move only on what is on screen: the tether has been there for a moment and the
+            // gap is showing. No heading for the side the gap will open on next - other players can see that nothing told you yet.
+            // The alpha end must not go past the ring: the arena is 30 deep, so a north or south gap leaves 0.75 between ring and wall
+            // (own pull 2026-12-07 17:38: sent to 14.7, stood 0.3 from the north wall and died on it).
+            var now = WorldState.CurrentTime;
+            if (!_active || !_haveDir || now < _tetheredAt[slot].AddSeconds(TetherReaction) || now < _gapShownAt.AddSeconds(GapReaction))
             {
-                // wait just inside the ring until the gap opens, then step out past the ring's outer edge (14.25)
-                spot = Arena.Center + (_active ? 14.7f : 7.5f) * (body + 180f.Degrees()).ToDirection();
+                hints.GoalZones.Add(AIHints.GoalProximity(Arena.Center, 30f, 20f)); // stay stacked with the partner
             }
             else
             {
-                spot = Arena.Center + _oppositeTowerOffset * body.ToDirection();
+                var spot = _hasUnbreakableAlpha[slot]
+                    ? Arena.Center + 12f * (_knownDir + 180f.Degrees()).ToDirection()
+                    : Arena.Center + _oppositeTowerOffset * _knownDir.ToDirection();
+                hints.AddGoalSpot(spot, 1f);
             }
-            hints.AddGoalSpot(spot, 1f);
         }
         if (_active)
             // the ring only hurts when the coil turns; giving it that time lets the path go out through the gap
