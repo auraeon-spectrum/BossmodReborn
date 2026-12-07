@@ -916,6 +916,18 @@ sealed class IdyllicDreamWindTower(BossModule module) : Components.GenericKnockb
     public override ReadOnlySpan<Knockback> ActiveKnockbacks(int slot, Actor actor)
         => CollectionsMarshal.AsSpan(_knockbacks);
 
+    // The knock is 23.5 away from the middle of the tower, a platform is 20 across and has no wall, so where the player stands inside the
+    // tower decides where it lands. 70 Japanese kills: start around (88, 100) on the west platform, land around (108, 100) on the east one.
+    // The knockback base class only warns in text, so the AI stood wherever it had entered the tower.
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        var knockbacks = CollectionsMarshal.AsSpan(_knockbacks);
+        for (var i = 0; i < knockbacks.Length; ++i)
+        {
+            hints.AddForbiddenZone(new SDWindTowerUnsafe(knockbacks[i].Origin, knockbacks[i].Distance), knockbacks[i].Activation);
+        }
+    }
+
     public override void OnEventCast(Actor caster, ActorCastEvent spell)
     {
         if (spell.Action.ID != (uint)AID.LindwurmsDarkII)
@@ -1189,9 +1201,15 @@ sealed class IdyllicDreamHotBlooded : Components.StayMove
 
         _resolved = true;
 
+        // Hot-blooded is a Pyretic for movement: moving while it is on knocks the player up. It lasts 5s. In 70 Japanese kills (140 cases)
+        // 109 players did not move at all while it was on and the first movement came 1.2s after it ended. This used to clear the
+        // no-movement state the moment the status arrived, which left the AI free to walk for those 5s (to dodge the delayed puddles, say).
         var slot = Raid.FindSlot(actor.InstanceID);
         if (slot >= 0)
-            ClearState(slot, PriorityHotBlooded);
+        {
+            var state = new PlayerState(Requirement.Stay2, WorldState.CurrentTime, PriorityHotBlooded, status.ExpireAt);
+            SetState(slot, ref state);
+        }
     }
 
     public override void OnStatusLose(Actor actor, ref ActorStatus status)

@@ -20,7 +20,7 @@ class M12S2LindwurmStates : StateMachineBuilder
     void Replication1(uint id, float delay)
     {
         Cast(id, AID.ArcadiaAflame, delay, 5f, "Raidwide")
-            .ActivateOnEnter<M12SP2IdleSpots>().ActivateOnEnter<M12SP2IdleSpotsJP>().ActivateOnEnter<M12SP2RangedSpotsJP>()
+            .ActivateOnEnter<M12SP2IdleSpots>().ActivateOnEnter<M12SP2IdleSpotsJP>().ActivateOnEnter<M12SP2RangedSpotsJP>().ActivateOnEnter<EdgeGuardP2>()
             .SetHint(StateMachine.StateHint.Raidwide)
             .ActivateOnEnter<ArcadiaAflame>()
             .DeactivateOnExit<ArcadiaAflame>();
