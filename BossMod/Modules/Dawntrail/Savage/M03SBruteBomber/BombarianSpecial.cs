@@ -6,6 +6,60 @@ sealed class BombarianSpecial(BossModule module) : Components.UniformStackSpread
 
     public Mechanic CurMechanic;
 
+    // Japanese macro: the spread is the same clock as the Lariat spread, the pairs are the same four diagonal pairs ("X pairs").
+    // 15 Japanese kills: physical ranged north-west for both (6 spreads, 9 pairs). The centre circle (8) and the knockback (10)
+    // come 3.6s before, so the spots sit just outside the circle and a knockback leaves everyone on their own line.
+    private static readonly M03SBruteBomberConfig _config = Service.Config.Get<M03SBruteBomberConfig>();
+    private static readonly PartyRolesConfig _roles = Service.Config.Get<PartyRolesConfig>();
+    private DateTime _knockbackAt;
+
+    private WPos? JapaneseSpot(PartyRolesConfig.Assignment assignment, float radius)
+    {
+        if (!_config.SpotsJP || CurMechanic == Mechanic.None || assignment == PartyRolesConfig.Assignment.Unassigned)
+        {
+            return null;
+        }
+        return Arena.Center + radius * (CurMechanic == Mechanic.Pairs ? M03SBruteBomberConfig.Pairs : M03SBruteBomberConfig.Clock)[(int)assignment];
+    }
+
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        var now = WorldState.CurrentTime;
+        if (Spreads.Count != 0 || Stacks.Count != 0)
+        {
+            // after the knockback: 3.6s to settle on the own line
+            var spot = JapaneseSpot(assignment, CurMechanic == Mechanic.Pairs ? 8.5f : 10f);
+            if (spot == null)
+            {
+                base.AddAIHints(slot, actor, assignment, hints);
+            }
+            else
+            {
+                hints.AddGoalSpot(spot.Value, 1.5f, CurMechanic == Mechanic.Pairs ? Stacks.Ref(0).Activation : Spreads.Ref(0).Activation);
+            }
+        }
+        else if (_knockbackAt != default && now >= _knockbackAt.AddSeconds(-5.5d) && now < _knockbackAt)
+        {
+            // the last in/out and raidwide are done: stand on the own line just outside the centre circle for the knockback
+            var spot = JapaneseSpot(assignment, 8.8f);
+            if (spot != null)
+            {
+                hints.AddGoalSpot(spot.Value, 1f, _knockbackAt);
+            }
+        }
+    }
+
+    public override void DrawArenaForeground(int pcSlot, Actor pc)
+    {
+        base.DrawArenaForeground(pcSlot, pc);
+        var settled = Spreads.Count != 0 || Stacks.Count != 0;
+        var spot = JapaneseSpot(_roles[Raid.Members[pcSlot].ContentId], settled ? (CurMechanic == Mechanic.Pairs ? 8.5f : 10f) : 8.8f);
+        if (spot != null && (settled || _knockbackAt != default && WorldState.CurrentTime >= _knockbackAt.AddSeconds(-5.5d)))
+        {
+            Arena.ZoneCircleOutline(spot.Value, 1f, Colors.Safe);
+        }
+    }
+
     public void Show(double delay)
     {
         switch (CurMechanic)
@@ -42,6 +96,8 @@ sealed class BombarianSpecial(BossModule module) : Components.UniformStackSpread
         };
         if (mechanic != Mechanic.None)
             CurMechanic = mechanic;
+        if (spell.Action.ID == (uint)AID.BombarianSpecialKnockback)
+            _knockbackAt = Module.CastFinishAt(spell);
     }
 
     public override void OnEventCast(Actor caster, ActorCastEvent spell)

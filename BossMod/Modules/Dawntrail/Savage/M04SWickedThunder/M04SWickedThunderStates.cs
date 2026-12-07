@@ -7,7 +7,7 @@ sealed class M04SWickedThunderStates : StateMachineBuilder
     public M04SWickedThunderStates(M04SWickedThunder module) : base(module)
     {
         _module = module;
-        SimplePhase(default, SinglePhase, "Single phase").ActivateOnEnter<M04SIdleSpotsJP>()
+        SimplePhase(default, SinglePhase, "Single phase").ActivateOnEnter<M04SIdleSpotsJP>().ActivateOnEnter<M04SRangedSpotsJP>()
             .Raw.Update = () => Module.PrimaryActor.IsDeadOrDestroyed && (_module.BossP2()?.IsDeadOrDestroyed ?? true);
     }
 

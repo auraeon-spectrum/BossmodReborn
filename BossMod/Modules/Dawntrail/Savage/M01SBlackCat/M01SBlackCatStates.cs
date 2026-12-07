@@ -4,7 +4,7 @@ sealed class M01SBlackCatStates : StateMachineBuilder
 {
     public M01SBlackCatStates(BossModule module) : base(module)
     {
-        DeathPhase(default, SinglePhase).ActivateOnEnter<M01SIdleSpotsJP>()
+        DeathPhase(default, SinglePhase).ActivateOnEnter<M01SIdleSpotsJP>().ActivateOnEnter<M01SRangedSpotsJP>()
             .ActivateOnEnter<ArenaChanges>();
     }
 

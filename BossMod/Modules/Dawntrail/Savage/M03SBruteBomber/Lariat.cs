@@ -19,6 +19,35 @@ sealed class BlazingLariat(BossModule module) : Components.CastCounter(module, d
     private readonly AOEShapeCone _shapeSpread = new(40f, 22.5f.Degrees());
     private readonly AOEShapeCone _shapePairs = new(40f, 10f.Degrees());
 
+    // The cones go from the boss through every player (spread) or every pair, so the stock module only drew them: there was no
+    // position logic at all. Spots from the Japanese macro; in 15 Japanese kills the physical ranged stands north-west for both,
+    // 6 from the boss when the donut comes first (in) and 11.5 when the circle does (out).
+    private static readonly M03SBruteBomberConfig _config = Service.Config.Get<M03SBruteBomberConfig>();
+    private static readonly PartyRolesConfig _roles = Service.Config.Get<PartyRolesConfig>();
+    private bool _in;
+    private DateTime _seen;
+    private DateTime _resolve;
+    private const double SeenReaction = 1d; // nobody moves the frame a cast bar appears
+
+    private WPos? JapaneseSpot(PartyRolesConfig.Assignment assignment)
+    {
+        if (!_config.SpotsJP || _source == null || assignment == PartyRolesConfig.Assignment.Unassigned)
+        {
+            return null;
+        }
+        var dir = (_stack ? M03SBruteBomberConfig.Pairs : M03SBruteBomberConfig.Clock)[(int)assignment];
+        return _source.Position + (_in ? 6.3f : 11.5f) * dir;
+    }
+
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        var spot = JapaneseSpot(assignment);
+        if (spot != null && WorldState.CurrentTime >= _seen.AddSeconds(SeenReaction))
+        {
+            hints.AddGoalSpot(spot.Value, 1f, _resolve);
+        }
+    }
+
     public override void AddHints(int slot, Actor actor, TextHints hints)
     {
         if (_source != null)
@@ -57,6 +86,11 @@ sealed class BlazingLariat(BossModule module) : Components.CastCounter(module, d
         {
             var pcDir = Angle.FromDirection(pc.Position - _source.Position);
             ActiveShape.Outline(Arena, _source.Position, pcDir, _stack ? Colors.Safe : default);
+            var spot = JapaneseSpot(_roles[Raid.Members[pcSlot].ContentId]);
+            if (spot != null)
+            {
+                Arena.ZoneCircleOutline(spot.Value, 1f, Colors.Safe);
+            }
         }
     }
 
@@ -66,6 +100,9 @@ sealed class BlazingLariat(BossModule module) : Components.CastCounter(module, d
         {
             _source = caster;
             _stack = spell.Action.ID is (uint)AID.QuadrupleLariatIn or (uint)AID.QuadrupleLariatOut;
+            _in = spell.Action.ID is (uint)AID.OctupleLariatIn or (uint)AID.QuadrupleLariatIn;
+            _seen = WorldState.CurrentTime;
+            _resolve = Module.CastFinishAt(spell).AddSeconds(0.8d);
         }
     }
 
