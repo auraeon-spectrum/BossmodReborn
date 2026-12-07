@@ -215,6 +215,28 @@ sealed class MortalSlayerGame8(BossModule module) : BossComponent(module)
         return x;
     }
 
+    // Two orbs of a pair on the same side: the other taker does not stand on this component's grid (own pull 23:15: orbs at x 108.9 and 113.3,
+    // the other taker stood at 110.1, 4.75 from the spot given here, inside its radius 6 hit; the stock danger circle around that player left
+    // the spot unreachable and the character drifted to the middle instead). So if someone is already on the bait line within 7 of the spot,
+    // the spot moves to 7 from that player, on its own side if there is room and on the other side if not.
+    private float AwayFromNeighbour(Actor self, float x, bool west)
+    {
+        var lo = west ? 83f : 103f;
+        var hi = west ? 97f : 117f;
+        foreach (var p in Raid.WithoutSlot(false, true, true))
+        {
+            var px = p.Position.X;
+            if (p == self || p.Position.Z > 93f || Math.Abs(px - x) >= 7f)
+            {
+                continue;
+            }
+            var near = x >= px ? px + 7f : px - 7f;
+            var far = x >= px ? px - 7f : px + 7f;
+            x = near >= lo && near <= hi ? near : Math.Clamp(far, lo, hi);
+        }
+        return x;
+    }
+
     private WPos? Spot(Actor actor, PartyRolesConfig.Assignment assignment, out DateTime deadline, out float radius)
     {
         deadline = default;
@@ -250,7 +272,7 @@ sealed class MortalSlayerGame8(BossModule module) : BossComponent(module)
         {
             deadline = hit;
             radius = 1f;
-            return new(BaitX(mine), BaitZ);
+            return new(AwayFromNeighbour(actor, BaitX(mine), o.West), BaitZ);
         }
         // not this player's turn yet: at the back on the orb's side, 3s (the time between pairs) is enough to step up from there
         deadline = hit.AddSeconds(-3d);
