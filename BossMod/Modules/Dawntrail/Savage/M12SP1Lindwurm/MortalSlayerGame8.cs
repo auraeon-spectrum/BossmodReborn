@@ -6,6 +6,11 @@ namespace BossMod.Dawntrail.Savage.M12SLindwurm;
 // Purple orbs on a side are taken in the order that side's tank > the other side's tank.
 // Each orb hits the closest player, so the taker steps up to the north edge once the previous pair has gone off.
 // Measured from recorded pulls: pairs spawn about 2.5s apart, the first pair goes off 0.4s after the cast, the rest 3s apart.
+// Each hit is a radius 6 circle and leaves a debuff; a second hit kills. Players take their orb 3 to 8 from the north wall (z 88-93), not on it.
+// Own pulls 2026-12-07 23:01 and 23:06: the character stood one step behind the bait line (z 94.5) from the moment its orb had spawned.
+// Once the taker before it was late, so the orb picked the character and the splash killed a player at the back; once the taker stood at z 92.5,
+// 2.5 away, the splash gave the character the debuff, it could no longer take its own orb, and that orb went to the back row (three dead).
+// So until every earlier pair has gone off, the player waits at the back with everyone else and only then steps up.
 sealed class MortalSlayerGame8(BossModule module) : BossComponent(module)
 {
     private record struct Orb(Actor Actor, bool Purple, bool West, int Wave, float SpawnX, bool Baited);
@@ -14,11 +19,11 @@ sealed class MortalSlayerGame8(BossModule module) : BossComponent(module)
     private readonly PartyRolesConfig _roles = Service.Config.Get<PartyRolesConfig>();
     private readonly List<Orb> _orbs = [];
     private DateTime _firstHit;
+    private DateTime _seenAt;
     private DateTime _lastSpawn;
     private int _wave;
 
-    private const float BaitZ = 86.5f; // north edge of the arena is z=85
-    private const float StageZ = 94.5f; // one step behind the bait spot, far enough not to be the closest player
+    private const float BaitZ = 88.5f; // north wall of the arena is z=85; players take orbs at z 88-93
     private const float WaitZ = 99f;
     private const float PairGap = 7.5f; // orb hits are radius 6
 
@@ -31,6 +36,7 @@ sealed class MortalSlayerGame8(BossModule module) : BossComponent(module)
             _orbs.Clear();
             _wave = 0;
             _lastSpawn = default;
+            _seenAt = WorldState.CurrentTime;
             _firstHit = Module.CastFinishAt(spell, 0.4d);
         }
     }
@@ -212,9 +218,9 @@ sealed class MortalSlayerGame8(BossModule module) : BossComponent(module)
     {
         deadline = default;
         radius = 1.5f;
-        if (!Active || assignment == PartyRolesConfig.Assignment.Unassigned)
+        if (!Active || assignment == PartyRolesConfig.Assignment.Unassigned || WorldState.CurrentTime < _seenAt.AddSeconds(1d))
         {
-            return null;
+            return null; // the cast bar has to be up for a moment before anyone walks to their side
         }
         var mine = MyOrb(assignment);
         if (mine < 0)
@@ -245,7 +251,9 @@ sealed class MortalSlayerGame8(BossModule module) : BossComponent(module)
             radius = 1f;
             return new(BaitX(mine), BaitZ);
         }
+        // not this player's turn yet: at the back on the orb's side, 3s (the time between pairs) is enough to step up from there
         deadline = hit.AddSeconds(-3d);
-        return new(BaitX(mine), StageZ);
+        radius = 2.5f;
+        return new(o.West ? 93f : 107f, WaitZ + 1.5f);
     }
 }
