@@ -30,11 +30,12 @@ public sealed class Ex8EnuoConfig : ConfigNode
 // All of these are preferences: the mechanic's own stack/spread rules still decide what is allowed.
 sealed class EnuoGame8(BossModule module) : BossComponent(module)
 {
-    private enum Mode { None, Meltdown, Dense, Airy, Holy, TwoLines, DeepFreeze }
+    private enum Mode { None, MeltdownGather, Meltdown, Dense, Airy, Holy, TwoLines, DeepFreeze }
 
     private static readonly Ex8EnuoConfig _config = Service.Config.Get<Ex8EnuoConfig>();
     private static readonly PartyRolesConfig _roles = Service.Config.Get<PartyRolesConfig>();
     private Mode _mode;
+    private DateTime _deadline;
 
     public override bool KeepOnPhaseChange => true;
 
@@ -42,8 +43,15 @@ sealed class EnuoGame8(BossModule module) : BossComponent(module)
     {
         switch (spell.Action.ID)
         {
+            case (uint)AID.Meltdown:
+                // own recording 2026-12-07: waiting 7 south of the middle with a north-east spot meant crossing five puddles when the chains came off.
+                // Gather in the middle like Game8 says, but already on the own side, so the way out is straight.
+                _mode = Mode.MeltdownGather;
+                _deadline = Module.CastFinishAt(spell);
+                break;
             case (uint)AID.Meltdown2:
                 _mode = Mode.Meltdown;
+                _deadline = Module.CastFinishAt(spell);
                 break;
             case (uint)AID.DenseEmptiness:
                 _mode = Mode.Dense;
@@ -94,9 +102,14 @@ sealed class EnuoGame8(BossModule module) : BossComponent(module)
         {
             return null;
         }
+        if (_mode == Mode.MeltdownGather && WorldState.CurrentTime > _deadline.AddSeconds(3d))
+        {
+            return null; // no spread followed
+        }
         var c = Arena.Center;
         switch (_mode)
         {
+            case Mode.MeltdownGather:
             case Mode.Meltdown:
                 // compass degrees, clockwise from north
                 var compass = a switch
@@ -110,7 +123,7 @@ sealed class EnuoGame8(BossModule module) : BossComponent(module)
                     PartyRolesConfig.Assignment.R1 => 315f,
                     _ => 45f
                 };
-                return c + 13.5f * (180f - compass).Degrees().ToDirection();
+                return c + (_mode == Mode.MeltdownGather ? 2.5f : 13.5f) * (180f - compass).Degrees().ToDirection();
             case Mode.Dense:
             case Mode.Holy:
                 return c + new WDir(MainTankGroup(a) ? -6f : 6f, 0f);
@@ -148,7 +161,15 @@ sealed class EnuoGame8(BossModule module) : BossComponent(module)
     {
         if (Spot(actor, assignment) is WPos spot)
         {
-            hints.GoalZones.Add(AIHints.GoalProximity(spot, 30f, 20f));
+            if (_mode is Mode.MeltdownGather or Mode.Meltdown)
+            {
+                // be there by the end of the cast, and go as soon as the way is clear
+                hints.AddGoalSpot(spot, _mode == Mode.MeltdownGather ? 1.5f : 2f, _deadline);
+            }
+            else
+            {
+                hints.GoalZones.Add(AIHints.GoalProximity(spot, 30f, 20f));
+            }
         }
     }
 
