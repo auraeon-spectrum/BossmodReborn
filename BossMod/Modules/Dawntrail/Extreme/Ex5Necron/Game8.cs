@@ -230,13 +230,37 @@ sealed class ShockwaveGame8(BossModule module) : BossComponent(module)
         }
         var blight = Module.FindComponent<Aetherblight>();
         var i = assignment == PartyRolesConfig.Assignment.R2 ? 1 : 0;
-        var innerHit = blight?.NextHits(_inner[i]);
-        var outerHit = blight?.NextHits(_outer[i]);
+        var inner = Snap(_inner[i]);
+        var outer = Snap(_outer[i]);
+        var innerHit = blight?.NextHits(inner);
+        var outerHit = blight?.NextHits(outer);
         if (innerHit == null || outerHit == null || innerHit == outerHit)
         {
             return null;
         }
-        return innerHit.Value ? _outer[i] : _inner[i];
+        return innerHit.Value ? outer : inner;
+    }
+
+    // Parties place the eight waymarks a little differently and letter them differently (recorded: outer east spot at (107.9, 98.0) as "3" in one
+    // party and at (109.3, 97.9) as "D" in the next, whose group then stood at (110, 98)). So take the real waymark closest to the nominal spot.
+    private WPos Snap(WPos nominal)
+    {
+        var best = nominal;
+        var bestSq = 3.5f * 3.5f;
+        for (var w = Waymark.A; w < Waymark.Count; ++w)
+        {
+            if (WorldState.Waymarks[w] is { } placed)
+            {
+                var pos = new WPos(placed.XZ());
+                var sq = (pos - nominal).LengthSq();
+                if (sq < bestSq)
+                {
+                    best = pos;
+                    bestSq = sq;
+                }
+            }
+        }
+        return best;
     }
 
     private (WPos pos, DateTime activation)? Partner(PartyRolesConfig.Assignment assignment)
@@ -291,7 +315,7 @@ sealed class ShockwaveGame8(BossModule module) : BossComponent(module)
             var baits = Module.FindComponent<Shockwave>()!.CurrentBaits;
             for (var i = 0; i < baits.Count; ++i)
             {
-                atMarker |= (baits[i].Target.Position - marker).LengthSq() <= 4f;
+                atMarker |= (baits[i].Target.Position - marker).LengthSq() <= 9f;
             }
             if (!atMarker && WorldState.CurrentTime >= partner.activation.AddSeconds(-2.5d))
             {
@@ -539,6 +563,34 @@ static class Ex5Game8
         }
         return mask;
     }
+
+    // first tower on the player's route that still stands (0 if none)
+    public static ulong NextMacabreTower(PartyRolesConfig.Assignment a, uint present)
+    {
+        var route = MacabreRoute(a);
+        for (var i = 0; i < route.Length; ++i)
+        {
+            if ((present & 1u << (int)(route[i] - 0x1Aul)) != 0)
+            {
+                return route[i];
+            }
+        }
+        return 0;
+    }
+
+    // where to wait for a small tower while still vulnerable: 4.3 from its centre on the side facing the middle of the player's half
+    public static WPos? MacabreWaitSpot(ulong tower) => tower switch
+    {
+        0x1Dul => new(89.2f, 98f),
+        0x1Eul => new(110.8f, 98f),
+        0x1Ful => new(89.2f, 102f),
+        0x20ul => new(110.8f, 102f),
+        0x1Aul => new(91f, 92.3f),
+        0x1Bul => new(109f, 92.3f),
+        0x22ul => new(91f, 107.7f),
+        0x23ul => new(109f, 107.7f),
+        _ => null
+    };
 
     // The Memento Mori inside Mass Macabre splits the arena for about 10s; each player has to be on the half of the next tower on the route.
     // At the end of that cast the Summoner was west in 41 of 46 kills and the physical ranged in 45 of 45.

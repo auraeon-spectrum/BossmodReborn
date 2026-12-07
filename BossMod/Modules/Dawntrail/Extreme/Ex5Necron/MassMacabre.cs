@@ -19,11 +19,45 @@ sealed class MassMacabre(BossModule module) : Components.GenericTowers(module)
     public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
     {
         base.AddAIHints(slot, actor, assignment, hints);
-        if (_lineResolve != default && WorldState.CurrentTime >= _lineSeen.AddSeconds(1d) && Ex5Game8.MassMacabreWest(assignment) is bool west
-            && Ex5Game8.MacabreAssignments(Module) != null)
+        if (Ex5Game8.MacabreAssignments(Module) == null)
+        {
+            return;
+        }
+        if (_lineResolve != default && WorldState.CurrentTime >= _lineSeen.AddSeconds(1d) && Ex5Game8.MassMacabreWest(assignment) is bool west)
         {
             // forbid the other half by the time the line resolves and the arena splits
             hints.AddForbiddenZone(new SDHalfPlane(new(100f, 100f), new(west ? -1f : 1f, 0f)), _lineResolve);
+        }
+
+        // Each tower leaves a 4s vulnerability that ends just before the next wave can go off (2 at 6.5s -> gone 11.5s, wave two from 11.8s).
+        // While it lasts the stock logic closes every tower to the player, but its "stay out" zones only start 23s after the towers appear, so
+        // the character was free to drift into any of them: in a recorded pull it stood in tower 5 when that went off, was marked and made
+        // vulnerable again, and tower 3 had to be covered by someone else. So a tower that is closed to the player is forbidden right away,
+        // and while vulnerable the player waits beside the next tower on the route, as the Summoners in the logs do (4.4-4.7 from its centre
+        // 2s before it goes off).
+        var towers = CollectionsMarshal.AsSpan(Towers);
+        var present = 0u;
+        for (var i = 0; i < towers.Length; ++i)
+        {
+            if (towers[i].ActorID is >= 0x1Aul and <= 0x23ul)
+            {
+                present |= 1u << (int)(towers[i].ActorID - 0x1Aul);
+            }
+        }
+        var next = Ex5Game8.NextMacabreTower(assignment, present);
+        var soon = WorldState.FutureTime(1d);
+        for (var i = 0; i < towers.Length; ++i)
+        {
+            ref readonly var t = ref towers[i];
+            if (t.ForbiddenSoakers[slot])
+            {
+                hints.AddForbiddenZone(new SDCircle(t.Position, 3.3f), soon);
+            }
+            if (t.ActorID == next && forbidden[slot] && Ex5Game8.MacabreWaitSpot(next) is WPos wait)
+            {
+                hints.AddForbiddenZone(new SDInvertedCircle(t.Position, 6.5f), WorldState.FutureTime(3d));
+                hints.GoalZones.Add(AIHints.GoalProximity(wait, 30f, 40f));
+            }
         }
     }
 
