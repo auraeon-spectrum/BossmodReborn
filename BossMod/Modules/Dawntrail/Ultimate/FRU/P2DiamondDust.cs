@@ -1,5 +1,20 @@
 ﻿namespace BossMod.Dawntrail.Ultimate.FRU;
 
+// temporary: writes what the Diamond Dust logic decides to dalamud.log, to find out why the character ends up in the wrong spot
+static class FRUDebug
+{
+    public static void Log(string msg)
+    {
+        try
+        {
+            Service.Logger?.Information("[FRU-DD] " + msg);
+        }
+        catch
+        {
+        }
+    }
+}
+
 sealed class P2AxeKick(BossModule module) : Components.SimpleAOEs(module, (uint)AID.AxeKick, 16f);
 sealed class P2ScytheKick(BossModule module) : Components.SimpleAOEs(module, (uint)AID.ScytheKick, new AOEShapeDonut(4f, 20f));
 
@@ -165,9 +180,15 @@ sealed class P2DiamondDustSafespots(BossModule module) : BossComponent(module)
     private bool? _supportsBaitCones;
     private bool? _conesAtCardinals;
     private readonly WDir[] _safeOffs = new WDir[PartyState.MaxPartySize];
+    private DateTime _nextLog;
 
     public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
     {
+        if (slot == PartyState.PlayerSlot && WorldState.CurrentTime >= _nextLog)
+        {
+            _nextLog = WorldState.FutureTime(1d);
+            FRUDebug.Log($"hint: slot {slot} {actor.Class} role {assignment} at {actor.Position}, safeOff {_safeOffs[slot]} (r {_safeOffs[slot].Length():f1}) target {(_safeOffs[slot] != default ? (Arena.Center + _safeOffs[slot]).ToString() : "none")} | out={_out} stonesOnDD={_supportsBaitCones} circlesCardinal={_conesAtCardinals}");
+        }
         if (_safeOffs[slot] != default)
         {
             hints.PathfindMapBounds = FRU.PathfindHugBorderBounds;
@@ -189,14 +210,17 @@ sealed class P2DiamondDustSafespots(BossModule module) : BossComponent(module)
                 if (_conesAtCardinals == null)
                 {
                     _conesAtCardinals = IsCardinal(caster.Position - Arena.Center);
+                    FRUDebug.Log($"first circle: caster {caster.InstanceID:X} at {caster.Position}, cast location {spell.LocXZ} -> circlesCardinal={_conesAtCardinals}");
                     InitIfReady();
                 }
                 break;
             case (uint)AID.AxeKick:
+                FRUDebug.Log($"Axe Kick cast start (out), previous out={_out}");
                 _out = true;
                 InitIfReady();
                 break;
             case (uint)AID.ScytheKick:
+                FRUDebug.Log($"Scythe Kick cast start (in), previous out={_out}");
                 _out = false;
                 InitIfReady();
                 break;
@@ -220,10 +244,19 @@ sealed class P2DiamondDustSafespots(BossModule module) : BossComponent(module)
                         _safeOffs[i] = 8f * _safeOffs[i].Normalized();
                 break;
         }
+        if (spell.Action.ID is (uint)AID.AxeKick or (uint)AID.ScytheKick)
+        {
+            var me = Raid[PartyState.PlayerSlot];
+            FRUDebug.Log($"kick finished: my class {me?.Class} isSupport={me?.Class.IsSupport()} stonesOnDD={_supportsBaitCones} -> my safeOff now {_safeOffs[PartyState.PlayerSlot]} (r {_safeOffs[PartyState.PlayerSlot].Length():f1})");
+        }
     }
 
     public override void OnEventIcon(Actor actor, uint iconID, ulong targetID)
     {
+        if (iconID == (uint)IconID.FrigidStone)
+        {
+            FRUDebug.Log($"stone icon on {actor.Class} (slot {Raid.FindSlot(actor.InstanceID)}), isDD={actor.Class.IsDD()}, already decided={_supportsBaitCones}");
+        }
         if (iconID == (uint)IconID.FrigidStone && _supportsBaitCones == null)
         {
             _supportsBaitCones = actor.Class.IsDD();
@@ -235,6 +268,8 @@ sealed class P2DiamondDustSafespots(BossModule module) : BossComponent(module)
     {
         if (_out == null || _supportsBaitCones == null || _conesAtCardinals == null)
             return;
+        var dbgRoles = Service.Config.Get<PartyRolesConfig>().AssignmentsPerSlot(Raid);
+        FRUDebug.Log($"init: out={_out} stonesOnDD={_supportsBaitCones} circlesCardinal={_conesAtCardinals} | roles per slot: [{string.Join(",", dbgRoles)}] ({dbgRoles.Length} valid) | japanese={_config.JapaneseOverrides} ddCCW={_config.EffectiveDiamondDustDDCCW()} supportsCCW={_config.EffectiveDiamondDustSupportsCCW()}");
         var supportsAtCardinals = _supportsBaitCones == _conesAtCardinals;
         var offsetTH = supportsAtCardinals ? default : _config.EffectiveDiamondDustSupportsCCW() ? 45f.Degrees() : -45f.Degrees();
         var offsetDD = !supportsAtCardinals ? default : _config.EffectiveDiamondDustDDCCW() ? 45f.Degrees() : -45f.Degrees();
@@ -246,6 +281,7 @@ sealed class P2DiamondDustSafespots(BossModule module) : BossComponent(module)
             dir += support ? offsetTH : offsetDD;
             var radius = (_out.Value ? 16f : default) + (baitCone ? 1f : 3f);
             _safeOffs[slot] = radius * dir.ToDirection();
+            FRUDebug.Log($"init: slot {slot} {Raid[slot]?.Class} group {group} support={support} baitCone={baitCone} dir {dir} radius {radius} -> off {_safeOffs[slot]}");
         }
     }
 
