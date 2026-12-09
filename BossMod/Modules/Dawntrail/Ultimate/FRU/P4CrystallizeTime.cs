@@ -669,6 +669,47 @@ sealed class P4CrystallizeTimeRewind(BossModule module) : Components.GenericKnoc
     private readonly P4CrystallizeTime? _ct = module.FindComponent<P4CrystallizeTime>();
     private readonly P4CrystallizeTimeTidalLight? _exalines = module.FindComponent<P4CrystallizeTimeTidalLight>();
     private readonly List<Knockback> _sources = [];
+    private readonly FRUConfig _config = Service.Config.Get<FRUConfig>();
+    private DateTime _recordedAt;
+    private bool _spiritTakerDone;
+    private const double SpreadReaction = 0.9d; // the Spirit Taker cast bar shows 0.4s after Return is recorded
+
+    // Japanese parties (24 kills), in a frame where 'forward' points at the origin of the north-south Tidal Light set and 'right' is clockwise from it:
+    // Return is recorded by the six non-tanks in one stack 3 from the centre, with the tanks far out in front on either side;
+    // everyone then spreads for Spirit Taker (hit 4.6s after the record) to the second set of spots.
+    private WPos? JapaneseSpot(PartyRolesConfig.Assignment assignment, bool spread)
+    {
+        if (!_config.JapaneseOverrides || _exalines == null || assignment == PartyRolesConfig.Assignment.Unassigned)
+            return null;
+        WDir forward = default;
+        foreach (var s in _exalines.StartingPositions)
+        {
+            var off = s.pos - Arena.Center;
+            if (Math.Abs(off.Z) > Math.Abs(off.X))
+                forward = new(default, off.Z > 0f ? 1f : -1f);
+        }
+        if (forward == default)
+            return null;
+        var (ahead, right) = spread
+            ? assignment switch
+            {
+                PartyRolesConfig.Assignment.MT => (13.9f, -11.6f),
+                PartyRolesConfig.Assignment.OT => (14.4f, 11.8f),
+                PartyRolesConfig.Assignment.H1 => (-0.9f, -9f),
+                PartyRolesConfig.Assignment.H2 => (0.7f, 3.4f),
+                PartyRolesConfig.Assignment.M1 => (-9.1f, -10.5f),
+                PartyRolesConfig.Assignment.M2 => (-10.1f, 10.5f),
+                PartyRolesConfig.Assignment.R1 => (5.8f, -7.8f),
+                _ => (4.1f, 15f)
+            }
+            : assignment switch
+            {
+                PartyRolesConfig.Assignment.MT => (13.1f, -9f),
+                PartyRolesConfig.Assignment.OT => (13.9f, 10.1f),
+                _ => (2.8f, 0f)
+            };
+        return Arena.Center + ahead * forward + right * forward.OrthoR();
+    }
 
     public override ReadOnlySpan<Knockback> ActiveKnockbacks(int slot, Actor actor)
     {
@@ -718,6 +759,17 @@ sealed class P4CrystallizeTimeRewind(BossModule module) : Components.GenericKnoc
 
     public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
     {
+        if (RewindDone)
+        {
+            if (!_spiritTakerDone && WorldState.CurrentTime >= _recordedAt.AddSeconds(SpreadReaction) && WorldState.CurrentTime < _recordedAt.AddSeconds(6d) && JapaneseSpot(assignment, true) is { } spread)
+                hints.AddGoalSpot(spread, 1.5f, _recordedAt.AddSeconds(4.3d));
+            return;
+        }
+        if (_ct != null && _exalines != null && _ct.Cleansed[slot] && JapaneseSpot(assignment, false) is { } record)
+        {
+            hints.AddGoalSpot(record, 1f, actor.FindStatus((uint)SID.SpellInWaitingReturn)?.ExpireAt ?? WorldState.FutureTime(3d));
+            return;
+        }
         if (!RewindDone && _ct != null && _exalines != null && _ct.Cleansed[slot])
         {
             var midpoint = SafeCorner();
@@ -730,6 +782,12 @@ sealed class P4CrystallizeTimeRewind(BossModule module) : Components.GenericKnoc
     public override void DrawArenaForeground(int pcSlot, Actor pc)
     {
         base.DrawArenaForeground(pcSlot, pc);
+        if (JapaneseSpot(Service.Config.Get<PartyRolesConfig>()[Raid.Members[pcSlot].ContentId], RewindDone) is { } japanese)
+        {
+            if (!RewindDone || !_spiritTakerDone)
+                Arena.ZoneCircleOutline(japanese, 1f, Colors.Safe);
+            return;
+        }
         if (!RewindDone && _exalines != null)
         {
             var midpoint = SafeCorner();
@@ -745,12 +803,21 @@ sealed class P4CrystallizeTimeRewind(BossModule module) : Components.GenericKnoc
         switch (status.ID)
         {
             case (uint)SID.Return:
+                if (!RewindDone)
+                    _recordedAt = WorldState.CurrentTime;
                 RewindDone = true;
                 break;
             case (uint)SID.Stun:
                 ReturnDone = true;
                 break;
         }
+    }
+
+    public override void OnEventCast(Actor caster, ActorCastEvent spell)
+    {
+        base.OnEventCast(caster, spell);
+        if (spell.Action.ID == (uint)AID.SpiritTakerAOE)
+            _spiritTakerDone = true;
     }
 
     private WPos SafeCorner() => _exalines != null ? Arena.Center + 0.5f * _exalines.StartingOffsetSum : default;

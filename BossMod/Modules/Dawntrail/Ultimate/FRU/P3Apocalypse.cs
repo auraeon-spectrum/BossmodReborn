@@ -8,6 +8,20 @@ sealed class P3Apocalypse(BossModule module) : Components.GenericAOEs(module)
 
     private static readonly AOEShapeCircle _shape = new(9f);
 
+    // Which group owns the spoke one step against the lights ('midDir'). Stock: by the spoke itself (G2 takes S/SE/E/NE).
+    // Japanese parties go by the first lights instead: tanks/healers read the light that lies from west round to north-east, DPS the one from south-west round to east,
+    // and each group steps once against the lights from its own light. The two rules differ when the lights start NE/SW or N/S and turn counter-clockwise:
+    // tanks/healers then stand east (4 of 24 kills, never west in that pattern) or north-east.
+    public static bool MidIsForG2(P3Apocalypse? apoc, Angle midDir)
+    {
+        if (apoc != null && Service.Config.Get<FRUConfig>().JapaneseOverrides)
+        {
+            var firstLight = (midDir + apoc.Rotation).Normalized().Deg;
+            return firstLight is >= -65f and < 115f; // SW, S, SE, E
+        }
+        return midDir.Deg is >= -20f and < 160f;
+    }
+
     public void Show(float delay)
     {
         void addAOE(WPos pos, DateTime activation) => _aoes.Add(new(_shape, pos, default, activation));
@@ -301,7 +315,7 @@ sealed class P3ApocalypseDarkWater(BossModule module) : Components.UniformStackS
 
             // Same calculation used by P3ApocalypseAIWater2.
             var midDir = safe;
-            var midIsForG2 = midDir.Deg is >= -20 and < 160;
+            var midIsForG2 = P3Apocalypse.MidIsForG2(_apoc, midDir);
             if (!midIsForG2)
                 midDir += 180f.Degrees();
 
@@ -534,7 +548,7 @@ sealed class P3ApocalypseDarkEruption(BossModule module) : Components.SpreadFrom
             return default; // no assignments - oh well, at least we know reference directions
 
         // G1 takes dir CCW from N, G2 takes 0/45/90/135
-        var midIsForG2 = midDir.Deg is >= -20 and < 160;
+        var midIsForG2 = P3Apocalypse.MidIsForG2(_apoc, midDir);
         if (midIsForG2 != (group == 2))
         {
             midDir += 180f.Degrees();
@@ -665,7 +679,7 @@ sealed class P3ApocalypseAIWater2(BossModule module) : BossComponent(module)
         var midDir = (_apoc.Starting.Value - _apoc.Rotation).Normalized();
 
         // G1 takes dir CCW from N, G2 takes 0/45/90/135
-        var midIsForG2 = midDir.Deg is >= -20 and < 160;
+        var midIsForG2 = P3Apocalypse.MidIsForG2(_apoc, midDir);
         if (midIsForG2 != (state.AssignedGroup == 2))
             midDir += 180.Degrees();
 
@@ -676,7 +690,8 @@ sealed class P3ApocalypseAIWater2(BossModule module) : BossComponent(module)
             distance = _water.Stacks.Count == 0 ? 19 : 8;
         }
 
-        var destOff = distance * (midDir - _apoc.Rotation).ToDirection();
+        // Japanese parties share the second Dark Water on their own spread spoke, about 4 from the centre (R2 23 of 24); only the baiting tank goes one spoke further
+        var destOff = _config.JapaneseOverrides && distance == 4.5f ? 4f * midDir.ToDirection() : distance * (midDir - _apoc.Rotation).ToDirection();
         hints.AddForbiddenZone(new SDInvertedCircle(Arena.Center + destOff, 1f), DateTime.MaxValue);
     }
 }
@@ -703,7 +718,7 @@ sealed class P3ApocalypseAIWater2(BossModule module) : BossComponent(module)
         var midDir = (_apoc.Starting.Value - _apoc.Rotation).Normalized();
 
         // G1 takes dir CCW from N, G2 takes 0/45/90/135
-        var midIsForG2 = midDir.Deg is >= -20 and < 160;
+        var midIsForG2 = P3Apocalypse.MidIsForG2(_apoc, midDir);
         if (midIsForG2 != (state.AssignedGroup == 2))
             midDir += 180.Degrees();
 
@@ -714,7 +729,8 @@ sealed class P3ApocalypseAIWater2(BossModule module) : BossComponent(module)
             distance = _water.Stacks.Count == 0 ? 19 : 8;
         }
 
-        var destOff = distance * (midDir - _apoc.Rotation).ToDirection();
+        // Japanese parties share the second Dark Water on their own spread spoke, about 4 from the centre (R2 23 of 24); only the baiting tank goes one spoke further
+        var destOff = _config.JapaneseOverrides && distance == 4.5f ? 4f * midDir.ToDirection() : distance * (midDir - _apoc.Rotation).ToDirection();
         hints.AddForbiddenZone(new SDInvertedCircle(Arena.Center + destOff, 1f), DateTime.MaxValue);
     }
 

@@ -3,8 +3,11 @@
 [ConfigDisplay(Name = "Idle positions (from Japanese logs)", Order = 10)]
 public sealed class IdleSpotsConfig : ConfigNode
 {
-    [PropertyDisplay("Between mechanics, stand where Japanese Summoners stand (R2 slot unless the fight says otherwise)", tooltip: "Positions of Summoners in Japanese kills on FFLogs, sampled every 2.5 seconds after each enemy cast and used where the kills agree. Movement follows them between mechanics, including stretches where the boss has no cast bar. It is only a preference: any mechanic position or dodge takes priority, and where the logs disagree no idle position is used.")]
+    [PropertyDisplay("Between mechanics, show where Japanese Summoners stand (R2 slot unless the fight says otherwise)", tooltip: "Positions of Summoners in Japanese kills on FFLogs, sampled every 2.5 seconds after each enemy cast and used where the kills agree. Drawn on the arena as a small circle between mechanics, including stretches where the boss has no cast bar. Where the logs disagree no idle position is shown.")]
     public bool Enabled = true;
+
+    [PropertyDisplay("Walk to the idle position automatically", tooltip: "Off: the idle position is only drawn and the character stays where you leave it between mechanics. On: movement also follows it. Either way it is only a preference: any mechanic position or dodge takes priority.")]
+    public bool Move = false;
 }
 
 // Idle positions between mechanics for one party slot (R2, the caster slot, unless a table says otherwise; FRU also has a Bard table for R1).
@@ -52,7 +55,7 @@ public class IdleSpots(BossModule module, (uint aid, int occurrence, float x, fl
 
     public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
     {
-        if (_config.Enabled && _spot != null && assignment == slotFor)
+        if (_config.Enabled && _config.Move && _spot != null && assignment == slotFor)
         {
             hints.GoalZones.Add(AIHints.GoalProximity(_spot.Value, 30f, 20f));
         }
@@ -181,7 +184,7 @@ public class IdleSpotsTimed : BossComponent
 
     public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
     {
-        if (!_config.Enabled || assignment == PartyRolesConfig.Assignment.Unassigned || assignment != Slot)
+        if (!_config.Enabled || !_config.Move || assignment == PartyRolesConfig.Assignment.Unassigned || assignment != Slot)
         {
             return;
         }

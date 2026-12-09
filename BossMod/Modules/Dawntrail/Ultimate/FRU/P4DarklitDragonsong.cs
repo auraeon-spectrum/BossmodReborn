@@ -285,9 +285,21 @@ sealed class P4DarklitDragonsongPathOfLight(BossModule module) : Components.Gene
 sealed class P4DarklitDragonsongSpiritTaker(BossModule module) : SpiritTaker(module)
 {
     //private readonly P4DarklitDragonsong? _darklit = module.FindComponent<P4DarklitDragonsong>();
+    private readonly P4DarklitDragonsong? _assignments = module.FindComponent<P4DarklitDragonsong>();
+    private readonly FRUConfig _config = Service.Config.Get<FRUConfig>();
+    private DateTime _seen;
 
     public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
     {
+        // Japanese parties: an untethered R2 (south-east of the towers) spreads to the east-south-east, 11 east and 6 south of the centre (12 of 13 kills;
+        // the one who had swapped north for the water stood east-north-east). Half a second after the cast bar shows.
+        if (_config.JapaneseOverrides && assignment == PartyRolesConfig.Assignment.R2 && _assignments != null && !_assignments.TowerSoakers[slot] && Spreads.Count > 0)
+        {
+            if (_seen == default)
+                _seen = WorldState.CurrentTime;
+            if (WorldState.CurrentTime >= _seen.AddSeconds(0.5d))
+                hints.AddGoalSpot(Arena.Center + new WDir(11f, _assignments.AssignS[slot] ? 6f : -6f), 1.5f, Spreads[0].Activation);
+        }
         //if (_darklit != null && _darklit.AssignS.Any() && Spreads.Count > 0 && Spreads[0].Activation > WorldState.FutureTime(1))
         //{
         //    // preposition
