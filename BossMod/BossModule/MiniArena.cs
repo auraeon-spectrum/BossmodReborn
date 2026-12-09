@@ -89,6 +89,8 @@ public sealed partial class MiniArena(WPos center, ArenaBounds bounds, Func<Acto
     private bool _frameProjectIntoWorld;
     private bool _frameClipWorldZonesToArena;
     private Camera? _frameWorldCamera;
+    private float _frameWorldZoneOpacity = 1f;
+    private int _worldZoneFadeFrames;
     private Camera.WorldProjectionLayer[]? _allWorldProjectionLayers;
     private bool _allWorldProjectionLayersInitialized;
     private float _frameWorldProjectionY;
@@ -259,6 +261,11 @@ public sealed partial class MiniArena(WPos center, ArenaBounds bounds, Func<Acto
 
         _frameWorldCamera = Config.ProjectRadarInto3DWorld ? Camera.Instance : null;
         _frameProjectIntoWorld = _frameWorldCamera != null;
+        _frameWorldZoneOpacity = Math.Clamp(Config.WorldZoneOpacity, 0f, 1f) * (_worldZoneFadeFrames > 0 ? Math.Clamp(Config.WorldZoneOpacityBusy, 0f, 1f) : 1f);
+        if (_worldZoneFadeFrames > 0)
+        {
+            --_worldZoneFadeFrames;
+        }
 
         if (_frameProjectIntoWorld)
         {
@@ -1068,6 +1075,23 @@ public sealed partial class MiniArena(WPos center, ArenaBounds bounds, Func<Acto
         }
     }
 
+    // ABMR: filled zones can be drawn lighter in the 3D world, so the game's own ground markers stay readable underneath.
+    // The radar keeps its colours. A component calls FadeWorldZones() from its draw every frame while a crowded mechanic is up;
+    // the fade ends by itself two frames after the last call.
+    public void FadeWorldZones() => _worldZoneFadeFrames = 2;
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private uint WorldFill(uint color)
+    {
+        var scale = _frameWorldZoneOpacity;
+        if (scale >= 1f)
+        {
+            return color;
+        }
+        var alpha = (uint)((color >> 24) * scale + 0.5f);
+        return (color & 0x00FFFFFFu) | (alpha << 24);
+    }
+
     // Filled zones:
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public void ZoneCone(WPos center, float innerRadius, float outerRadius, Angle centerDirection, Angle halfAngle, uint color)
@@ -1082,7 +1106,7 @@ public sealed partial class MiniArena(WPos center, ArenaBounds bounds, Func<Acto
         if (_frameWorldCamera != null)
         {
             ProjectedArenaArgs(out var clip, out var clipOrigin);
-            _frameWorldCamera.DrawProjectedCone(ProjectedPoint(center), innerRadius, outerRadius, direction, rad, actualColor, _frameWorldProjectionHeight, arenaClip: clip, arenaOrigin: clipOrigin, holeFillRadius: _frameWorldProjectionHoleFillRadius);
+            _frameWorldCamera.DrawProjectedCone(ProjectedPoint(center), innerRadius, outerRadius, direction, rad, WorldFill(actualColor), _frameWorldProjectionHeight, arenaClip: clip, arenaOrigin: clipOrigin, holeFillRadius: _frameWorldProjectionHoleFillRadius);
         }
     }
 
@@ -1097,7 +1121,7 @@ public sealed partial class MiniArena(WPos center, ArenaBounds bounds, Func<Acto
         if (_frameWorldCamera != null)
         {
             ProjectedArenaArgs(out var clip, out var clipOrigin);
-            _frameWorldCamera.DrawProjectedCircle(ProjectedPoint(center), radius, actualColor, _frameWorldProjectionHeight, arenaClip: clip, arenaOrigin: clipOrigin, holeFillRadius: _frameWorldProjectionHoleFillRadius);
+            _frameWorldCamera.DrawProjectedCircle(ProjectedPoint(center), radius, WorldFill(actualColor), _frameWorldProjectionHeight, arenaClip: clip, arenaOrigin: clipOrigin, holeFillRadius: _frameWorldProjectionHoleFillRadius);
         }
     }
 
@@ -1112,7 +1136,7 @@ public sealed partial class MiniArena(WPos center, ArenaBounds bounds, Func<Acto
         if (_frameWorldCamera != null)
         {
             ProjectedArenaArgs(out var clip, out var clipOrigin);
-            _frameWorldCamera.DrawProjectedCircle(ProjectedPoint(center), outerRadius, actualColor, _frameWorldProjectionHeight, arenaClip: clip, arenaOrigin: clipOrigin, innerRadius: innerRadius, holeFillRadius: _frameWorldProjectionHoleFillRadius);
+            _frameWorldCamera.DrawProjectedCircle(ProjectedPoint(center), outerRadius, WorldFill(actualColor), _frameWorldProjectionHeight, arenaClip: clip, arenaOrigin: clipOrigin, innerRadius: innerRadius, holeFillRadius: _frameWorldProjectionHoleFillRadius);
         }
     }
 
@@ -1127,7 +1151,7 @@ public sealed partial class MiniArena(WPos center, ArenaBounds bounds, Func<Acto
         if (_frameWorldCamera != null)
         {
             ProjectedArenaArgs(out var clip, out var clipOrigin);
-            _frameWorldCamera.DrawProjectedTriangle(ProjectedPoint(a), ProjectedPoint(b), ProjectedPoint(c), actualColor, _frameWorldProjectionHeight, arenaClip: clip, arenaOrigin: clipOrigin, holeFillRadius: _frameWorldProjectionHoleFillRadius);
+            _frameWorldCamera.DrawProjectedTriangle(ProjectedPoint(a), ProjectedPoint(b), ProjectedPoint(c), WorldFill(actualColor), _frameWorldProjectionHeight, arenaClip: clip, arenaOrigin: clipOrigin, holeFillRadius: _frameWorldProjectionHoleFillRadius);
         }
     }
 
@@ -1143,7 +1167,7 @@ public sealed partial class MiniArena(WPos center, ArenaBounds bounds, Func<Acto
         if (_frameWorldCamera != null)
         {
             ProjectedArenaArgs(out var clip, out var clipOrigin);
-            _frameWorldCamera.DrawProjectedTriangle(ProjectedPoint(apex), ProjectedPoint(apex + height + halfBase), ProjectedPoint(apex + height - halfBase), actualColor, _frameWorldProjectionHeight, arenaClip: clip, arenaOrigin: clipOrigin, holeFillRadius: _frameWorldProjectionHoleFillRadius);
+            _frameWorldCamera.DrawProjectedTriangle(ProjectedPoint(apex), ProjectedPoint(apex + height + halfBase), ProjectedPoint(apex + height - halfBase), WorldFill(actualColor), _frameWorldProjectionHeight, arenaClip: clip, arenaOrigin: clipOrigin, holeFillRadius: _frameWorldProjectionHoleFillRadius);
         }
     }
 
@@ -1162,7 +1186,7 @@ public sealed partial class MiniArena(WPos center, ArenaBounds bounds, Func<Acto
         if (_frameWorldCamera != null)
         {
             ProjectedArenaArgs(out var clip, out var clipOrigin);
-            _frameWorldCamera.DrawProjectedTriangle(ProjectedPoint(apex), ProjectedPoint(apex + h + halfBase), ProjectedPoint(apex + h - halfBase), actualColor, _frameWorldProjectionHeight, arenaClip: clip, arenaOrigin: clipOrigin, holeFillRadius: _frameWorldProjectionHoleFillRadius);
+            _frameWorldCamera.DrawProjectedTriangle(ProjectedPoint(apex), ProjectedPoint(apex + h + halfBase), ProjectedPoint(apex + h - halfBase), WorldFill(actualColor), _frameWorldProjectionHeight, arenaClip: clip, arenaOrigin: clipOrigin, holeFillRadius: _frameWorldProjectionHoleFillRadius);
         }
     }
 
@@ -1177,7 +1201,7 @@ public sealed partial class MiniArena(WPos center, ArenaBounds bounds, Func<Acto
         if (_frameWorldCamera != null)
         {
             ProjectedArenaArgs(out var clip, out var clipOrigin);
-            _frameWorldCamera.DrawProjectedRect(ProjectedPoint(origin), direction, lenFront, lenBack, halfWidth, actualColor, _frameWorldProjectionHeight, arenaClip: clip, arenaOrigin: clipOrigin, holeFillRadius: _frameWorldProjectionHoleFillRadius);
+            _frameWorldCamera.DrawProjectedRect(ProjectedPoint(origin), direction, lenFront, lenBack, halfWidth, WorldFill(actualColor), _frameWorldProjectionHeight, arenaClip: clip, arenaOrigin: clipOrigin, holeFillRadius: _frameWorldProjectionHoleFillRadius);
         }
     }
 
@@ -1201,7 +1225,7 @@ public sealed partial class MiniArena(WPos center, ArenaBounds bounds, Func<Acto
             if (_frameWorldCamera != null)
             {
                 ProjectedArenaArgs(out var clip, out var clipOrigin);
-                _frameWorldCamera.DrawProjectedRect(ProjectedPoint(start), direction, len, 0f, halfWidth, actualColor, _frameWorldProjectionHeight, arenaClip: clip, arenaOrigin: clipOrigin, holeFillRadius: _frameWorldProjectionHoleFillRadius);
+                _frameWorldCamera.DrawProjectedRect(ProjectedPoint(start), direction, len, 0f, halfWidth, WorldFill(actualColor), _frameWorldProjectionHeight, arenaClip: clip, arenaOrigin: clipOrigin, holeFillRadius: _frameWorldProjectionHoleFillRadius);
             }
         }
     }
@@ -1218,7 +1242,7 @@ public sealed partial class MiniArena(WPos center, ArenaBounds bounds, Func<Acto
         if (_frameWorldCamera != null)
         {
             ProjectedArenaArgs(out var clip, out var clipOrigin);
-            _frameWorldCamera.DrawProjectedCross(ProjectedPoint(origin), direction, range, halfWidth, actualColor, _frameWorldProjectionHeight, arenaClip: clip, arenaOrigin: clipOrigin, holeFillRadius: _frameWorldProjectionHoleFillRadius);
+            _frameWorldCamera.DrawProjectedCross(ProjectedPoint(origin), direction, range, halfWidth, WorldFill(actualColor), _frameWorldProjectionHeight, arenaClip: clip, arenaOrigin: clipOrigin, holeFillRadius: _frameWorldProjectionHoleFillRadius);
         }
     }
 
@@ -1233,7 +1257,7 @@ public sealed partial class MiniArena(WPos center, ArenaBounds bounds, Func<Acto
         if (_frameWorldCamera != null)
         {
             ProjectedArenaArgs(out var clip, out var clipOrigin);
-            _frameWorldCamera.DrawProjectedPolygon(new Vector3(_center.X, _frameWorldProjectionY, _center.Z), poly, _center, actualColor, _frameWorldProjectionHeight, arenaClip: clip, arenaOrigin: clipOrigin, holeFillRadius: _frameWorldProjectionHoleFillRadius);
+            _frameWorldCamera.DrawProjectedPolygon(new Vector3(_center.X, _frameWorldProjectionY, _center.Z), poly, _center, WorldFill(actualColor), _frameWorldProjectionHeight, arenaClip: clip, arenaOrigin: clipOrigin, holeFillRadius: _frameWorldProjectionHoleFillRadius);
         }
     }
 
@@ -1248,7 +1272,7 @@ public sealed partial class MiniArena(WPos center, ArenaBounds bounds, Func<Acto
         if (_frameWorldCamera != null)
         {
             ProjectedArenaArgs(out var clip, out var clipOrigin);
-            _frameWorldCamera.DrawProjectedCapsule(ProjectedPoint(start), direction, radius, length, actualColor, _frameWorldProjectionHeight, arenaClip: clip, arenaOrigin: clipOrigin, holeFillRadius: _frameWorldProjectionHoleFillRadius);
+            _frameWorldCamera.DrawProjectedCapsule(ProjectedPoint(start), direction, radius, length, WorldFill(actualColor), _frameWorldProjectionHeight, arenaClip: clip, arenaOrigin: clipOrigin, holeFillRadius: _frameWorldProjectionHoleFillRadius);
         }
     }
 
@@ -1263,7 +1287,7 @@ public sealed partial class MiniArena(WPos center, ArenaBounds bounds, Func<Acto
         if (_frameWorldCamera != null)
         {
             ProjectedArenaArgs(out var clip, out var clipOrigin);
-            _frameWorldCamera.DrawProjectedArcCapsule(ProjectedPoint(start), ProjectedPoint(orbitCenter), angularLength.Rad, radius, actualColor, _frameWorldProjectionHeight, arenaClip: clip, arenaOrigin: clipOrigin, holeFillRadius: _frameWorldProjectionHoleFillRadius);
+            _frameWorldCamera.DrawProjectedArcCapsule(ProjectedPoint(start), ProjectedPoint(orbitCenter), angularLength.Rad, radius, WorldFill(actualColor), _frameWorldProjectionHeight, arenaClip: clip, arenaOrigin: clipOrigin, holeFillRadius: _frameWorldProjectionHoleFillRadius);
         }
     }
 

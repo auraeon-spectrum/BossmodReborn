@@ -41,6 +41,16 @@ sealed class OrbitalOmen : Components.SimpleAOEs
     {
         MaxDangerColor = 2;
     }
+
+    // four 10-wide lines at a time cover most of the floor: draw the zones lighter in the 3D world while they are up
+    public override void DrawArenaBackground(int pcSlot, Actor pc)
+    {
+        if (Casters.Count != 0)
+        {
+            Arena.FadeWorldZones();
+        }
+        base.DrawArenaBackground(pcSlot, pc);
+    }
 }
 sealed class AtomicImpactVoidZones(BossModule module) :
     Components.Voidzone(module, 5f, GetVoidzones)

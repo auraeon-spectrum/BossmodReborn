@@ -45,6 +45,14 @@ public sealed class BossModuleConfig : ConfigNode
     [PropertyDisplay("Enable projecting radar into the 3D world")]
     public bool ProjectRadarInto3DWorld = false;
 
+    [PropertyDisplay("Danger zone opacity in the 3D world", tooltip: "How solid filled danger zones are drawn in the 3D world. Lower it to see the game's own ground markers through them. The radar is not affected.", depends: nameof(ProjectRadarInto3DWorld))]
+    [PropertySlider(0.05f, 1f, Speed = 0.01f)]
+    public float WorldZoneOpacity = 1f;
+
+    [PropertyDisplay("Danger zone opacity in the 3D world during crowded mechanics", tooltip: "Extra factor on top of the setting above while a mechanic that fills the floor with zones is up: the two platforms of Idyllic Dream in M12S and Orbital Omen in M11S.", depends: nameof(ProjectRadarInto3DWorld))]
+    [PropertySlider(0.05f, 1f, Speed = 0.01f)]
+    public float WorldZoneOpacityBusy = 0.35f;
+
     [PropertyDisplay("Show actor triangles in the 3D world", tooltip: "Show ordinary actor triangles. Mechanic markers, including knockback destinations, remain visible when this is disabled.", depends: nameof(ProjectRadarInto3DWorld))]
     public bool ShowActorTrianglesIn3DWorld = true;
 

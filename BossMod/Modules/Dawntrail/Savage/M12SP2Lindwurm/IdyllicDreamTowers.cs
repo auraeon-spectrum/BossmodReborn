@@ -9,6 +9,16 @@ sealed class IdyllicDreamArena(BossModule module) : Components.GenericAOEs(modul
 
     public int State;
 
+    // two platforms of radius 10 with towers, baits and dropped puddles on them: draw the zones lighter in the 3D world
+    public override void DrawArenaBackground(int pcSlot, Actor pc)
+    {
+        if (State == 1 || _aoe.Length != 0)
+        {
+            Arena.FadeWorldZones();
+        }
+        base.DrawArenaBackground(pcSlot, pc);
+    }
+
     public override void OnMapEffect(byte index, uint state)
     {
         if (index != 0x21)
