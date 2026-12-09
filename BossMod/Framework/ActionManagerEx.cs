@@ -82,7 +82,24 @@ public sealed unsafe class ActionManagerEx : IDisposable
     private readonly delegate* unmanaged<TargetSystem*, TargetSystem*> _autoSelectTarget;
 
     // slidecast movement block is skipped while RSR's autorotation is on - RSR has its own orbwalker thing
-    public bool PreventMovingWhileCasting => Config.PreventMovingWhileCasting && (Config.PreventMovingWithRSR || !_rsr.IsAutorotationActive);
+    public bool PreventMovingWhileCasting => Config.PreventMovingWhileCasting && (Config.PreventMovingWithRSR || !_rsr.IsAutorotationActive) && (!Config.PreventMovingRaidsOnly || InRaidContent);
+
+    // duty finder content type of the current duty: 4 trials, 5 raids (normal, savage, alliance), 28 ultimates, 37 chaotic alliance raids
+    private ushort _raidContentCfc = ushort.MaxValue;
+    private bool _raidContent;
+    private bool InRaidContent
+    {
+        get
+        {
+            var cfc = _ws.CurrentCFCID;
+            if (cfc != _raidContentCfc)
+            {
+                _raidContentCfc = cfc;
+                _raidContent = cfc != 0 && Service.LuminaRow<Lumina.Excel.Sheets.ContentFinderCondition>(cfc)?.ContentType.RowId is 4u or 5u or 28u or 37u;
+            }
+            return _raidContent;
+        }
+    }
 
     public ActionManagerEx(WorldState ws, AIHints hints, MovementOverride movement, RotationSolverRebornModule rsr)
     {
