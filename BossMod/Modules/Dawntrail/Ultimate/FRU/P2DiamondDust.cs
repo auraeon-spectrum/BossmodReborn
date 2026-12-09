@@ -336,6 +336,8 @@ sealed class P2SinboundHoly(BossModule module) : Components.UniformStackSpread(m
     private DateTime _nextExplosion;
     private readonly WDir _destinationDir = CalculateDestination(module);
     private readonly WPos[] _initialSpots = new WPos[PartyState.MaxPartySize];
+    private readonly DateTime[] _healerSprintSeen = new DateTime[PartyState.MaxPartySize]; // per healer slot: when their Sprint first showed
+    private const double SprintReaction = 0.5d;
 
     private static WDir CalculateDestination(BossModule module)
     {
@@ -388,6 +390,19 @@ sealed class P2SinboundHoly(BossModule module) : Components.UniformStackSpread(m
         if (master != null)
         {
             var masterSlot = Raid.FindSlot(master.InstanceID);
+            if (masterSlot >= 0)
+            {
+                // Sprint only if and when our healer does: at run speed we would drop behind a sprinting healer by 1.8 a second.
+                // (Japanese parties only reach sprint speed here when the Reflection lands on their own spot, and not every healer sprints even then.)
+                if (master.FindStatus((uint)ClassShared.SID.Sprint) == null)
+                    _healerSprintSeen[masterSlot] = default;
+                else if (_healerSprintSeen[masterSlot] == default)
+                    _healerSprintSeen[masterSlot] = WorldState.CurrentTime;
+                if (_healerSprintSeen[masterSlot] != default && WorldState.CurrentTime >= _healerSprintSeen[masterSlot].AddSeconds(SprintReaction)
+                    && actor.FindStatus((uint)ClassShared.SID.Sprint) == null
+                    && (AI.AIManager.Instance?.Beh != null || Autorotation.MiscAI.NormalMovement.Instance != null)) // only when automatic movement is on
+                    hints.ActionsToExecute.Push(ActionID.MakeSpell(ClassShared.AID.Sprint), actor, ActionQueue.Priority.High);
+            }
             if (masterSlot >= 0 && NumCasts > 0)
             {
                 var masterMovement = preferredDir.Dot(master.Position - _initialSpots[masterSlot]);
