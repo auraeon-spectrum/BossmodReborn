@@ -35,15 +35,18 @@ class Diveboom(BossModule module) : Components.UniformStackSpread(module, 5f, 5f
             : tank ? (2f, 7.5f) : near ? (7.5f, 4f) : healer ? (26.5f, 4.5f) : (21f, 12.5f);
         if (!M03SBruteBomberConfig.MTTeam(a))
             side = -side;
-        var target = _origin + ahead * forward + side * forward.OrthoR();
-        if (!_knockback || WorldState.CurrentTime >= _hitAt)
-            return target;
-        // before the knockback lands: with an immunity up walk straight to the spot; otherwise the far group stands next to the landing point
-        // on the line to its spot and rides the knockback, and the near group is left to the stock hints
+        return _origin + ahead * forward + side * forward.OrthoR();
+    }
+
+    // In the knockback version nobody in the 15 kills rides it: every role is on its spot from about 7s into the 8s cast and stays there,
+    // so they all use Arm's Length or Surecast. Do the same from 3.5s before it lands.
+    private void PressImmunity(int slot, Actor actor, AIHints hints)
+    {
+        if (!_knockback || WorldState.CurrentTime >= _hitAt || WorldState.CurrentTime < _hitAt.AddSeconds(-3.5d))
+            return;
         var immune = (Module.FindComponent<OctoboomDiveKnockback>()?.IsImmune(slot, _hitAt) ?? false) || (Module.FindComponent<QuadroboomDiveKnockback>()?.IsImmune(slot, _hitAt) ?? false);
-        if (immune)
-            return target;
-        return near ? null : _origin + 1.5f * (target - _origin).Normalized();
+        if (!immune)
+            hints.ActionsToExecute.Push(actor.Class.GetClassCategory() is ClassCategory.Healer or ClassCategory.Caster ? ActionDefinitions.Surecast : ActionDefinitions.Armslength, actor, ActionQueue.Priority.High);
     }
 
     public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
@@ -51,6 +54,7 @@ class Diveboom(BossModule module) : Components.UniformStackSpread(module, 5f, 5f
         var spot = JapaneseSpot(slot, assignment);
         if (spot != null && WorldState.CurrentTime >= _seen.AddSeconds(1d))
         {
+            PressImmunity(slot, actor, hints);
             hints.AddGoalSpot(spot.Value, 1.2f, WorldState.CurrentTime < _hitAt ? _hitAt : _hitAt.AddSeconds(3.3d));
             return;
         }

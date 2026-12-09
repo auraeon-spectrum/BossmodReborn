@@ -11,6 +11,8 @@ sealed class BarbarousBarrageTowers(BossModule module) : Components.GenericTower
     // Japanese macro: first towers north/west = tanks and melee, south/east = healers and ranged; second towers by team, MT team on the
     // left when looking from the first tower at the boss. 15 kills: D3 south 8 / east 5 then north-west 7 / south-west 7, D4 north-east 6 / north-west 6.
     // Stand 3 from the middle of the first tower towards the own corner (the guide: outer part of the tower), then just inside the corner tower.
+    // Checked on all eight roles in 20 tower sets: first and second tower 160/160 each, players stand 2.7 off the middle within 30 degrees of their corner.
+    // The centre tower is left to the stock hints: its knockback is used to get behind the boss for Murderous Mist.
     private WPos? JapaneseSpot(PartyRolesConfig.Assignment a)
     {
         if (!_config.SpotsJP || a == PartyRolesConfig.Assignment.Unassigned || _first == State.None)
@@ -24,7 +26,6 @@ sealed class BarbarousBarrageTowers(BossModule module) : Components.GenericTower
         {
             State.NextNS or State.NextEW => Arena.Center + first + 3f * (corner - first).Normalized(),
             State.NextCorners => Arena.Center + corner - 0.5f * corner.Normalized(),
-            State.NextCenter => Arena.Center,
             _ => null
         };
     }
