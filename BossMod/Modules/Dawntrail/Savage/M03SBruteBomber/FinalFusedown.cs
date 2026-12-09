@@ -46,6 +46,41 @@ sealed class FinalFusedownExplosion(BossModule module) : Components.GenericStack
     public int NumCasts;
     private readonly List<Spread> _spreads1 = [];
     private readonly List<Spread> _spreads2 = [];
+    private static readonly M03SBruteBomberConfig _config = Service.Config.Get<M03SBruteBomberConfig>();
+    private bool _fuseOrFoe;
+    private DateTime _seen;
+
+    public override void OnCastStarted(Actor caster, ActorCastInfo spell)
+    {
+        if (spell.Action.ID == (uint)AID.FuseOrFoe)
+            _fuseOrFoe = true;
+        else if (spell.Action.ID == (uint)AID.FinalFusedown)
+            _fuseOrFoe = false;
+    }
+
+    // Japanese parties (15 kills): in Fuse or Foe everyone holds the macro spot for both explosions; in Final Fusedown the four players
+    // whose fuse is not the one going off wait in the centre (all eight roles, within 2).
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        base.AddAIHints(slot, actor, assignment, hints);
+        if (!_config.SpotsJP || assignment == PartyRolesConfig.Assignment.Unassigned || Spreads.Count == 0)
+            return;
+        if (_seen == default)
+            _seen = WorldState.CurrentTime;
+        if (WorldState.CurrentTime < _seen.AddSeconds(1d))
+            return;
+        var deadline = Spreads[0].Activation;
+        if (_fuseOrFoe)
+        {
+            hints.AddGoalSpot(Arena.Center + M03SBruteBomberConfig.FuseOrFoe[(int)assignment], 1.2f, deadline);
+            return;
+        }
+        var count = Spreads.Count;
+        for (var i = 0; i < count; ++i)
+            if (Spreads[i].Target == actor)
+                return;
+        hints.AddGoalSpot(Arena.Center, 2f, deadline);
+    }
 
     public void Show() => Spreads = _spreads1;
 

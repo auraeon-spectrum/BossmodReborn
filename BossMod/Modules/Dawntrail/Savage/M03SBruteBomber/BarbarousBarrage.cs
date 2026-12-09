@@ -5,6 +5,40 @@ sealed class BarbarousBarrageTowers(BossModule module) : Components.GenericTower
     public enum State { None, NextNS, NextEW, NextCorners, NextCenter, Done }
 
     public State CurState;
+    private State _first;
+    private static readonly M03SBruteBomberConfig _config = Service.Config.Get<M03SBruteBomberConfig>();
+
+    // Japanese macro: first towers north/west = tanks and melee, south/east = healers and ranged; second towers by team, MT team on the
+    // left when looking from the first tower at the boss. 15 kills: D3 south 8 / east 5 then north-west 7 / south-west 7, D4 north-east 6 / north-west 6.
+    // Stand 3 from the middle of the first tower towards the own corner (the guide: outer part of the tower), then just inside the corner tower.
+    private WPos? JapaneseSpot(PartyRolesConfig.Assignment a)
+    {
+        if (!_config.SpotsJP || a == PartyRolesConfig.Assignment.Unassigned || _first == State.None)
+            return null;
+        var melee = M03SBruteBomberConfig.Melee(a);
+        var first = _first == State.NextNS ? new WDir(default, melee ? -11f : 11f) : new WDir(melee ? -11f : 11f, default);
+        var facing = -first.Normalized();
+        var left = facing.OrthoL();
+        var corner = 11f * facing + 11f * (M03SBruteBomberConfig.MTTeam(a) ? left : -left);
+        return CurState switch
+        {
+            State.NextNS or State.NextEW => Arena.Center + first + 3f * (corner - first).Normalized(),
+            State.NextCorners => Arena.Center + corner - 0.5f * corner.Normalized(),
+            State.NextCenter => Arena.Center,
+            _ => null
+        };
+    }
+
+    public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
+    {
+        var spot = JapaneseSpot(assignment);
+        if (spot != null && Towers.Count != 0)
+        {
+            hints.AddGoalSpot(spot.Value, 0.6f, Towers[0].Activation);
+            return;
+        }
+        base.AddAIHints(slot, actor, assignment, hints);
+    }
 
     public override void DrawArenaForeground(int pcSlot, Actor pc)
     {
@@ -46,6 +80,8 @@ sealed class BarbarousBarrageTowers(BossModule module) : Components.GenericTower
         if (CurState != state)
         {
             CurState = state;
+            if (state is State.NextNS or State.NextEW)
+                _first = state;
             Towers.Clear();
             var positions = TowerPositions(state);
             var count = positions.Count;
