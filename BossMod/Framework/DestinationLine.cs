@@ -7,6 +7,7 @@ namespace BossMod;
 public sealed class DestinationLine(WorldState ws, BossModuleManager bossmod, AIHints hints)
 {
     private readonly BossModuleConfig _config = Service.Config.Get<BossModuleConfig>();
+    private readonly Components.IdleSpotsConfig _idleConfig = Service.Config.Get<Components.IdleSpotsConfig>();
     private readonly NavigationDecision.Context _ctx = new();
     private WPos? _destination;
     private DateTime _nextBuild;
@@ -34,20 +35,37 @@ public sealed class DestinationLine(WorldState ws, BossModuleManager bossmod, AI
             }
         }
 
-        if (_destination is not { } dest || Camera.Instance is not { } camera)
+        if (Camera.Instance is not { } camera)
         {
             return;
         }
 
         var from = player.Position;
-        if ((dest - from).LengthSq() < 1f)
+        var y = player.PosRot.Y;
+        if (_destination is { } dest && (dest - from).LengthSq() >= 1f)
         {
-            return; // already there
+            var end = new Vector3(dest.X, y, dest.Z);
+            camera.DrawWorldLine(new(from.X, y, from.Z), end, Colors.Safe, 2f);
+            camera.DrawWorldCircle(end, 0.6f, Colors.Safe, 2f);
+            return;
         }
 
-        var y = player.PosRot.Y;
-        var end = new Vector3(dest.X, y, dest.Z);
-        camera.DrawWorldLine(new(from.X, y, from.Z), end, Colors.Safe, 2f);
-        camera.DrawWorldCircle(end, 0.6f, Colors.Safe, 2f);
+        // nothing to resolve right now: point at the idle position between mechanics, thinner and fainter, and never into a danger zone
+        if (!_idleConfig.Enabled || !_idleConfig.Line || hints.IdleSpot is not { } idle || (idle - from).LengthSq() < 4f)
+        {
+            return;
+        }
+        var zones = hints.ForbiddenZones;
+        for (var i = 0; i < zones.Count; ++i)
+        {
+            if (zones[i].shapeDistance.Distance(idle) <= 0f)
+            {
+                return;
+            }
+        }
+        var faint = (Colors.Safe & 0x00FFFFFFu) | 0x90000000u;
+        var idleEnd = new Vector3(idle.X, y, idle.Z);
+        camera.DrawWorldLine(new(from.X, y, from.Z), idleEnd, faint, 1f);
+        camera.DrawWorldCircle(idleEnd, 0.6f, faint, 1.5f);
     }
 }

@@ -165,6 +165,8 @@ public sealed class AIHints
 
     // spots a mechanic assigns to this player by party role (see GoalSpotExtensions.AddGoalSpot)
     public readonly List<(WPos spot, float radius)> RoleSpots = [];
+    // where this player waits between mechanics (see Components.IdleSpots); only shown, movement follows it only if the idle option says so
+    public WPos? IdleSpot;
     // forbidden zones that follow another player's live position (their spread circle, their bait, where the own bait would clip them)
     private readonly HashSet<ShapeDistance> _allyZones = new(ReferenceEqualityComparer.Instance);
 
@@ -246,6 +248,7 @@ public sealed class AIHints
         InteractWithTarget = null;
         ForbiddenZones.Clear();
         RoleSpots.Clear();
+        IdleSpot = null;
         _allyZones.Clear();
         GoalZones.Clear();
         GoalZonesEnabled = true;

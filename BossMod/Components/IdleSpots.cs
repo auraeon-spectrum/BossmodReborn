@@ -8,6 +8,9 @@ public sealed class IdleSpotsConfig : ConfigNode
 
     [PropertyDisplay("Walk to the idle position automatically", tooltip: "Off: the idle position is only drawn and the character stays where you leave it between mechanics. On: movement also follows it. Either way it is only a preference: any mechanic position or dodge takes priority.")]
     public bool Move = false;
+
+    [PropertyDisplay("Draw a thin line to the idle position", tooltip: "While no mechanic position or dodge is asked of you, the destination line points at the idle position instead, thinner and fainter than the line for a mechanic. Needs the destination line option of the radar to be on.")]
+    public bool Line = true;
 }
 
 // Idle positions between mechanics for one party slot (R2, the caster slot, unless a table says otherwise; FRU also has a Bard table for R1).
@@ -55,9 +58,13 @@ public class IdleSpots(BossModule module, (uint aid, int occurrence, float x, fl
 
     public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
     {
-        if (_config.Enabled && _config.Move && _spot != null && assignment == slotFor)
+        if (_config.Enabled && _spot != null && assignment == slotFor)
         {
-            hints.GoalZones.Add(AIHints.GoalProximity(_spot.Value, 30f, 20f));
+            hints.IdleSpot = _spot;
+            if (_config.Move)
+            {
+                hints.GoalZones.Add(AIHints.GoalProximity(_spot.Value, 30f, 20f));
+            }
         }
     }
 
@@ -184,14 +191,18 @@ public class IdleSpotsTimed : BossComponent
 
     public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
     {
-        if (!_config.Enabled || !_config.Move || assignment == PartyRolesConfig.Assignment.Unassigned || assignment != Slot)
+        if (!_config.Enabled || assignment == PartyRolesConfig.Assignment.Unassigned || assignment != Slot)
         {
             return;
         }
         var spot = CurrentSpot();
         if (spot != null)
         {
-            hints.GoalZones.Add(AIHints.GoalProximity(spot.Value, 30f, 20f));
+            hints.IdleSpot = spot;
+            if (_config.Move)
+            {
+                hints.GoalZones.Add(AIHints.GoalProximity(spot.Value, 30f, 20f));
+            }
         }
     }
 
