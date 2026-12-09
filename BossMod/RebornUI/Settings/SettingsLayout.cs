@@ -246,7 +246,7 @@ internal static class SettingsLayout
                 ]),
                 new("Movement", FontAwesomeIcon.Running,
                 [
-                    nameof(ActionTweaksConfig.PreventMovingWhileCasting), nameof(ActionTweaksConfig.MoveEscapeHatch), nameof(ActionTweaksConfig.PyreticThreshold),
+                    nameof(ActionTweaksConfig.PreventMovingWhileCasting), nameof(ActionTweaksConfig.PreventMovingWithRSR), nameof(ActionTweaksConfig.PreventMovingSafetyRelease), nameof(ActionTweaksConfig.MoveEscapeHatch), nameof(ActionTweaksConfig.PyreticThreshold),
                     nameof(ActionTweaksConfig.MisdirectionThreshold), nameof(ActionTweaksConfig.RestoreRotation), nameof(ActionTweaksConfig.DashSafety), nameof(ActionTweaksConfig.DashSafetyExtra),
                 ]),
                 new("Targeting", FontAwesomeIcon.Crosshairs, [nameof(ActionTweaksConfig.PreferMouseover), nameof(ActionTweaksConfig.PreventForbiddenTargets), nameof(ActionTweaksConfig.GTMode)]),
@@ -254,6 +254,8 @@ internal static class SettingsLayout
             Fields = new()
             {
                 [nameof(ActionTweaksConfig.AnimationLockDelayMax)] = new(Depends: nameof(ActionTweaksConfig.RemoveAnimationLockDelay)),
+                [nameof(ActionTweaksConfig.PreventMovingWithRSR)] = new(Depends: nameof(ActionTweaksConfig.PreventMovingWhileCasting)),
+                [nameof(ActionTweaksConfig.PreventMovingSafetyRelease)] = new(Depends: nameof(ActionTweaksConfig.PreventMovingWhileCasting)),
                 [nameof(ActionTweaksConfig.MoveEscapeHatch)] = new(Tooltip: "While this is held, you can move even though movement while casting is prevented.", Depends: nameof(ActionTweaksConfig.PreventMovingWhileCasting)),
                 [nameof(ActionTweaksConfig.PyreticThreshold)] = new("Pyretic safety threshold", "Prevents movement and action execution when pyretic-like mechanics are imminent. Set to 0 to disable, otherwise increase the threshold depending on your ping.", Format: "%.2f s"),
                 [nameof(ActionTweaksConfig.MisdirectionThreshold)] = new("Auto misdirection threshold", "Prevents movement under misdirection if the angle between normal and misdirected movement is greater than this threshold. Set to 180 to disable.", Format: "%.0f°"),

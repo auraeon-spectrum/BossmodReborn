@@ -17,8 +17,14 @@ public sealed class ActionTweaksConfig : ConfigNode
     [PropertyDisplay("Remove extra framerate-induced cooldown delay", tooltip: "Dynamically adjusts cooldown and animation locks to ensure queued actions resolve immediately regardless of framerate limitations")]
     public bool RemoveCooldownDelay = false;
 
-    [PropertyDisplay("Prevent movement while casting", tooltip: "Ignored while Rotation Solver Reborn's autorotation is active", tags: ["slidecast"])]
+    [PropertyDisplay("Prevent movement while casting", tooltip: "Your movement keys are ignored while a cast would be interrupted by moving, until its slidecast window opens.", tags: ["slidecast"])]
     public bool PreventMovingWhileCasting = false;
+
+    [PropertyDisplay("Prevent movement while casting: also while Rotation Solver Reborn runs the rotation", tooltip: "Off: the option above is ignored while Rotation Solver Reborn's autorotation is active.", tags: ["slidecast"])]
+    public bool PreventMovingWithRSR = true;
+
+    [PropertyDisplay("Prevent movement while casting: let go when a mechanic needs you to move now", tooltip: "Movement is released as soon as finishing the cast would make you late: you stand in a danger zone that goes off before the cast ends, or the walk to your position has no time to spare. Uses the same pathfinding as the destination line.", tags: ["slidecast"])]
+    public bool PreventMovingSafetyRelease = true;
 
     public enum ModifierKey
     {

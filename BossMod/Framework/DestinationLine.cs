@@ -4,46 +4,72 @@ namespace BossMod;
 
 // Draws a line in the 3D world from the player to the spot the movement logic wants during a boss fight.
 // It runs the same pathfinder the AI uses on the hints gathered this frame, so it also works while AI movement is off.
+// The same result tells the movement lock (prevent movement while casting) when a mechanic cannot wait for the cast to end.
 public sealed class DestinationLine(WorldState ws, BossModuleManager bossmod, AIHints hints)
 {
     private readonly BossModuleConfig _config = Service.Config.Get<BossModuleConfig>();
     private readonly Components.IdleSpotsConfig _idleConfig = Service.Config.Get<Components.IdleSpotsConfig>();
+    private readonly ActionTweaksConfig _tweaks = Service.Config.Get<ActionTweaksConfig>();
     private readonly NavigationDecision.Context _ctx = new();
     private WPos? _destination;
+    private float _leeway = float.MaxValue;
+    private DateTime _builtAt;
     private DateTime _nextBuild;
+
+    // true while the player is casting and has to start moving before the cast would end to reach safety in time
+    public bool MustMoveNow { get; private set; }
 
     public void Update()
     {
+        MustMoveNow = false;
         var player = ws.Party.Player();
-        if (!_config.ShowDestinationLine || player == null || player.IsDeadOrDestroyed || bossmod.ActiveModule?.StateMachine.ActiveState == null)
+        var draw = _config.ShowDestinationLine && bossmod.ActiveModule?.StateMachine.ActiveState != null;
+        var castRemaining = player?.CastInfo?.RemainingTime ?? 0f;
+        var guard = _tweaks.PreventMovingWhileCasting && _tweaks.PreventMovingSafetyRelease && castRemaining > 0f && hints.ForbiddenZones.Count != 0;
+        if (player == null || player.IsDeadOrDestroyed || !draw && !guard)
         {
             _destination = null;
+            _leeway = float.MaxValue;
+            _nextBuild = default;
             return;
         }
 
         if (ws.CurrentTime >= _nextBuild)
         {
-            // pathfinding costs a millisecond or two, five times a second is plenty for a guide line
+            // pathfinding costs a millisecond or two, five times a second is plenty
             _nextBuild = ws.CurrentTime.AddSeconds(0.2d);
+            _builtAt = ws.CurrentTime;
             try
             {
-                _destination = NavigationDecision.Build(_ctx, ws.CurrentTime, hints, player, ws.Client.MoveSpeed).Destination;
+                var decision = NavigationDecision.Build(_ctx, ws.CurrentTime, hints, player, ws.Client.MoveSpeed);
+                _destination = decision.Destination;
+                _leeway = decision.LeewaySeconds;
             }
             catch (Exception)
             {
                 _destination = null;
+                _leeway = float.MaxValue;
             }
         }
 
-        if (Camera.Instance is not { } camera)
+        var from = player.Position;
+        var haveDest = _destination is { } target && (target - from).LengthSq() >= 1f;
+        if (guard && haveDest)
+        {
+            // same rule as the AI: the walk cannot wait for the slidecast window of this cast
+            var leeway = _leeway - (float)(ws.CurrentTime - _builtAt).TotalSeconds;
+            MustMoveNow = leeway <= castRemaining - 0.5f;
+        }
+
+        if (!draw || Camera.Instance is not { } camera)
         {
             return;
         }
 
-        var from = player.Position;
         var y = player.PosRot.Y;
-        if (_destination is { } dest && (dest - from).LengthSq() >= 1f)
+        if (haveDest)
         {
+            var dest = _destination!.Value;
             var end = new Vector3(dest.X, y, dest.Z);
             camera.DrawWorldLine(new(from.X, y, from.Z), end, Colors.Safe, 2f);
             camera.DrawWorldCircle(end, 0.6f, Colors.Safe, 2f);

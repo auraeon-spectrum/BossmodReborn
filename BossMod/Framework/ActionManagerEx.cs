@@ -82,7 +82,7 @@ public sealed unsafe class ActionManagerEx : IDisposable
     private readonly delegate* unmanaged<TargetSystem*, TargetSystem*> _autoSelectTarget;
 
     // slidecast movement block is skipped while RSR's autorotation is on - RSR has its own orbwalker thing
-    public bool PreventMovingWhileCasting => Config.PreventMovingWhileCasting && !_rsr.IsAutorotationActive;
+    public bool PreventMovingWhileCasting => Config.PreventMovingWhileCasting && (Config.PreventMovingWithRSR || !_rsr.IsAutorotationActive);
 
     public ActionManagerEx(WorldState ws, AIHints hints, MovementOverride movement, RotationSolverRebornModule rsr)
     {

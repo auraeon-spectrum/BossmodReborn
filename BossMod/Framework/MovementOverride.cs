@@ -55,9 +55,12 @@ public sealed unsafe class MovementOverride : IDisposable
         _ => false,
     };
 
+    // set every frame by the plugin: a mechanic needs the player to start moving before the current cast would end
+    public bool SafetyRelease;
+
     public bool MovementBlocked
     {
-        get => field && !IsForceUnblocked();
+        get => field && !IsForceUnblocked() && !(SafetyRelease && _tweaksConfig.PreventMovingSafetyRelease);
         set;
     }
 

@@ -320,7 +320,7 @@ public sealed class Plugin : IAsyncDalamudPlugin
     private void DrawUI()
     {
         var tsStart = DateTime.Now;
-        var moveImminent = _movementOverride.IsMoveRequested() && (!_amex.PreventMovingWhileCasting || _movementOverride.IsForceUnblocked());
+        var moveImminent = _movementOverride.IsMoveRequested() && (!_amex.PreventMovingWhileCasting || _movementOverride.IsForceUnblocked() || _movementOverride.SafetyRelease);
 
         _dtr.Update();
         Camera.Instance?.Update();
@@ -333,6 +333,7 @@ public sealed class Plugin : IAsyncDalamudPlugin
         _rotation.Update(_amex.AnimationLockDelayEstimate, _movementOverride.IsMoving(), Service.Condition[ConditionFlag.DutyRecorderPlayback]);
         _ai.Update();
         _destLine.Update();
+        _movementOverride.SafetyRelease = _destLine.MustMoveNow;
         _broadcast.Update();
         _amex.FinishActionGather();
 
