@@ -17,6 +17,9 @@ public sealed class ActionTweaksConfig : ConfigNode
     [PropertyDisplay("Remove extra framerate-induced cooldown delay", tooltip: "Dynamically adjusts cooldown and animation locks to ensure queued actions resolve immediately regardless of framerate limitations")]
     public bool RemoveCooldownDelay = false;
 
+    [PropertyDisplay("In duties, send an attack pressed on a friendly target to the last enemy you targeted", tooltip: "If your target slipped to a party member or yourself and you press an action that can only be used on enemies, the action goes to the enemy you targeted last (or the nearest one if that is gone) and your target is put back on it. Actions that can be used on the selected target, such as heals and shields, are never touched.")]
+    public bool RedirectAttacksToLastEnemy = true;
+
     [PropertyDisplay("Prevent movement while casting", tooltip: "Your movement keys are ignored while a cast would be interrupted by moving, until its slidecast window opens.", tags: ["slidecast"])]
     public bool PreventMovingWhileCasting = false;
 

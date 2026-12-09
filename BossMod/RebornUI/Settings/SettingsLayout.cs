@@ -249,7 +249,7 @@ internal static class SettingsLayout
                     nameof(ActionTweaksConfig.PreventMovingWhileCasting), nameof(ActionTweaksConfig.PreventMovingWithRSR), nameof(ActionTweaksConfig.PreventMovingSafetyRelease), nameof(ActionTweaksConfig.PreventMovingRaidsOnly), nameof(ActionTweaksConfig.MoveEscapeHatch), nameof(ActionTweaksConfig.PyreticThreshold),
                     nameof(ActionTweaksConfig.MisdirectionThreshold), nameof(ActionTweaksConfig.RestoreRotation), nameof(ActionTweaksConfig.DashSafety), nameof(ActionTweaksConfig.DashSafetyExtra),
                 ]),
-                new("Targeting", FontAwesomeIcon.Crosshairs, [nameof(ActionTweaksConfig.PreferMouseover), nameof(ActionTweaksConfig.PreventForbiddenTargets), nameof(ActionTweaksConfig.GTMode)]),
+                new("Targeting", FontAwesomeIcon.Crosshairs, [nameof(ActionTweaksConfig.PreferMouseover), nameof(ActionTweaksConfig.PreventForbiddenTargets), nameof(ActionTweaksConfig.RedirectAttacksToLastEnemy), nameof(ActionTweaksConfig.GTMode)]),
             ],
             Fields = new()
             {

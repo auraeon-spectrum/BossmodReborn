@@ -506,6 +506,12 @@ public sealed unsafe class ActionManagerEx : IDisposable
 
     private void UpdateDetour(ActionManager* self)
     {
+        var hardTarget = TargetSystem.Instance()->Target;
+        if (hardTarget != null && _ws.Actors.Find(hardTarget->GetGameObjectId()) is { IsAlly: false, Type: ActorType.Enemy } enemyActor)
+        {
+            _lastEnemyTargetId = enemyActor.InstanceID;
+        }
+
         var fwk = Framework.Instance();
         var dt = fwk->GameSpeedMultiplier * fwk->FrameDeltaTime;
         var imminentAction = _inst->ActionQueued ? QueuedAction : AutoQueue.Action;
@@ -592,6 +598,26 @@ public sealed unsafe class ActionManagerEx : IDisposable
     }
 
     // note: targetId is usually your current primary target (or InvalidEntityId if you don't target anyone), unless you do something like /ac XXX <f> etc
+    private ulong _lastEnemyTargetId;
+
+    // the enemy that was targeted last, if the spell can still be used on it; otherwise whatever the game picks as nearest enemy
+    private GameObject* EnemyForStrayAttack(uint spellId, TargetSystem* targetSystem)
+    {
+        if (_lastEnemyTargetId != 0 && _ws.Actors.Find(_lastEnemyTargetId) is { IsDeadOrDestroyed: false, IsTargetable: true })
+        {
+            var last = GameObjectManager.Instance()->Objects.GetObjectByGameObjectId(_lastEnemyTargetId);
+            if (last != null && ActionManager.CanUseActionOnTarget(spellId, last))
+            {
+                return last;
+            }
+        }
+        var previous = targetSystem->Target;
+        _autoSelectTarget(targetSystem);
+        var nearest = targetSystem->Target;
+        targetSystem->Target = previous;
+        return nearest != null && nearest != previous && ActionManager.CanUseActionOnTarget(spellId, nearest) ? nearest : null;
+    }
+
     private bool UseActionDetour(ActionManager* self, CSActionType actionType, uint actionId, ulong targetId, uint extraParam, ActionManager.UseActionMode mode, uint comboRouteId, bool* outOptAreaTargeted)
     {
         var action = new ActionID((ActionType)actionType, actionId);
@@ -605,6 +631,22 @@ public sealed unsafe class ActionManagerEx : IDisposable
         var primaryTarget = targetSystem->Target;
         var primaryTargetId = primaryTarget != null ? primaryTarget->GetGameObjectId() : InvalidEntityId;
         var targetOverridden = targetId != primaryTargetId;
+
+        // an attack pressed while a friendly target is selected (the target slipped to a party member) goes to the last enemy, and the hard target returns to it
+        if (Config.RedirectAttacksToLastEnemy && !targetOverridden && primaryTarget != null && action.Type == ActionType.Spell && spellId != 0 && _ws.CurrentCFCID != 0
+            && _ws.Actors.Find(primaryTargetId) is { } selected && (selected.IsAlly || selected.Type == ActorType.Player)
+            && !ActionManager.CanUseActionOnTarget(spellId, primaryTarget))
+        {
+            var enemy = EnemyForStrayAttack(spellId, targetSystem);
+            if (enemy != null)
+            {
+                Service.Log($"[AMEx] {action} pressed on friendly target {primaryTargetId:X}, sent to enemy {(ulong)enemy->GetGameObjectId():X}");
+                targetSystem->Target = enemy;
+                primaryTarget = enemy;
+                primaryTargetId = targetId = enemy->GetGameObjectId();
+            }
+        }
+
         if (Config.PreferMouseover && !targetOverridden)
         {
             var mouseoverTarget = PronounModule.Instance()->UiMouseOverTarget;
