@@ -28,6 +28,7 @@ sealed class GrotesquerieAct3(BossModule module) : Components.GenericAOEs(module
     private static readonly WPos IntercardNWDPS = new(89f, 86f);
 
     private Pattern _pattern = Pattern.Unknown;
+    public Pattern CurrentPattern => _pattern; // stays set until the arena is whole again, so Curtain Call can read it
     private ArenaPhase _arenaPhase = ArenaPhase.Normal;
     private readonly List<AOEInstance> _aoes = [];
 

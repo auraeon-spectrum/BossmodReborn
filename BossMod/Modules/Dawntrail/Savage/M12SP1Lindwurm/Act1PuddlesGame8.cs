@@ -8,8 +8,16 @@ sealed class Act1PuddlesGame8(BossModule module) : BossComponent(module)
 {
     private static readonly WPos[] _pathAct1 = [new(86.7f, 86.9f), new(89f, 92.3f), new(94.2f, 96.9f), new(100.3f, 98.4f)];
     // Curtain Call (15 Japanese Summoner kills): five sets, from the north-west corner east along the north edge, then into the middle
+    // only used when the arena pattern is not known
     private static readonly WPos[] _pathCurtain = [new(91f, 87f), new(96.5f, 87f), new(102f, 87f), new(107.5f, 91f), new(104f, 98f)];
+    // + pattern (the north block stands): along the north edge, then inwards. The fifth set is dropped in two places:
+    // tanks and healers just north of the middle, DPS on the east arm
+    private static readonly WPos[] _pathCurtainCardinal = [new(90.5f, 86.5f), new(97.5f, 86.5f), new(104.5f, 86.5f), new(107.5f, 92f), new(100.8f, 94f)];
+    private static readonly WPos _curtainCardinalLastDps = new(111.3f, 97.5f);
+    // X pattern (the north block is gone): from the north-west corner platform along the boss's ring, down the west strip, into the middle
+    private static readonly WPos[] _pathCurtainIntercardinal = [new(82.8f, 87.3f), new(88.8f, 87.5f), new(94.3f, 89.8f), new(93.3f, 96f), new(99.8f, 98f)];
     private WPos[] _path = _pathAct1;
+    private bool _splitLast; // the last set of the path has its own spot for DPS
 
     private readonly M12SLindwurmConfig _config = Service.Config.Get<M12SLindwurmConfig>();
     private bool _active;
@@ -29,7 +37,7 @@ sealed class Act1PuddlesGame8(BossModule module) : BossComponent(module)
             case (uint)AID.GrotesquerieCurtainCall:
                 if (_config.CurtainCallGame8)
                 {
-                    _path = _pathCurtain;
+                    _path = CurtainPath();
                     _active = true;
                     _drops = 0;
                     _lastDrop = default;
@@ -39,6 +47,7 @@ sealed class Act1PuddlesGame8(BossModule module) : BossComponent(module)
                 break;
             case (uint)AID.GrotesquerieAct1:
                 _path = _pathAct1;
+                _splitLast = false;
                 _active = true;
                 _drops = 0;
                 _lastDrop = default;
@@ -99,7 +108,27 @@ sealed class Act1PuddlesGame8(BossModule module) : BossComponent(module)
             return null;
         }
         var group = GroupCentre(actor);
-        return group != null && !InPuddle(slot, actor, group.Value) ? group : _path[_drops];
+        if (group != null && !InPuddle(slot, actor, group.Value))
+        {
+            return group;
+        }
+        return _splitLast && _drops == _path.Length - 1 && (actor.Role is Role.Melee or Role.Ranged) ? _curtainCardinalLastDps : _path[_drops];
+    }
+
+    // the arena is still broken the way Act 3 left it, and the path depends on which blocks stand
+    private WPos[] CurtainPath()
+    {
+        _splitLast = false;
+        switch (Module.FindComponent<GrotesquerieAct3>()?.CurrentPattern)
+        {
+            case GrotesquerieAct3.Pattern.CardinalSafe:
+                _splitLast = true;
+                return _pathCurtainCardinal;
+            case GrotesquerieAct3.Pattern.IntercardinalSafe:
+                return _pathCurtainIntercardinal;
+            default:
+                return _pathCurtain;
+        }
     }
 
     // median position of the other players, if at least GroupSize of them are within GroupRadius of it
