@@ -38,6 +38,34 @@ sealed class AIBehaviour(AIController ctrl, RotationModuleManager autorot, Prese
 
     public void Dispose() => cancel = true;
 
+    // Reaction delay for a new destination: random around the configured value, since a person never reacts in exactly the same time twice.
+    // Where Japanese Summoner logs show a consistent time between the cast bar that is up right now and the players starting to move,
+    // that time (counted from the start of the cast) is the upper limit instead of the upper end of the variation.
+    private double ReactionDelay()
+    {
+        var mid = _config.MoveDelay;
+        var spread = Math.Clamp(_config.MoveDelayVariation, 0f, 0.9f);
+        var lo = mid * (1d - spread);
+        var hi = mid * (1d + spread);
+        if (_config.MoveDelayFromLogs)
+        {
+            var latest = float.MaxValue;
+            foreach (var a in WorldState.Actors)
+            {
+                if (a.CastInfo is { } cast && !a.IsAlly && a.Type is ActorType.Enemy or ActorType.Helper && cast.ElapsedTime < latest && ReactionTimingsData.Typical.TryGetValue(cast.Action.ID, out var typical))
+                {
+                    latest = cast.ElapsedTime;
+                    // if the usual moment has already passed when the spot becomes known, the ordinary range applies
+                    var remaining = typical - cast.ElapsedTime;
+                    hi = remaining >= lo ? remaining : mid * (1d + spread);
+                }
+            }
+        }
+        var delay = lo + Random.Shared.NextDouble() * (hi - lo);
+        // a longer wait taken from the logs must not eat the time needed to get there
+        return Math.Min(delay, Math.Max(lo, _naviDecision.LeewaySeconds - 0.5f));
+    }
+
     public async Task Execute(Actor player, Actor master)
     {
         // lots of assumptions made in this AI are broken by being in flight (or diving)
@@ -120,7 +148,7 @@ sealed class AIBehaviour(AIController ctrl, RotationModuleManager autorot, Prese
 
                 if (_config.MoveDelay != 0d && !hadNavi && _naviDecision.Destination != null)
                 {
-                    _navStartTime = WorldState.FutureTime(_config.MoveDelay);
+                    _navStartTime = WorldState.FutureTime(ReactionDelay());
                 }
 
                 if (!forbidTargeting && !cancel)

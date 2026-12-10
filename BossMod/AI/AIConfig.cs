@@ -88,6 +88,13 @@ sealed class AIConfig : ConfigNode
     [PropertySlider(0f, 2f, Speed = 0.01f)]
     public double MoveDelay = default;
 
+    [PropertyDisplay("Reaction delay: variation", tooltip: "Each reaction waits a random time around the delay above, this share shorter or longer. 0.30 with a delay of 0.65 s gives 0.46 to 0.85 s. 0 = always the same delay.")]
+    [PropertySlider(0f, 0.9f, Speed = 0.01f)]
+    public float MoveDelayVariation = 0.3f;
+
+    [PropertyDisplay("Reaction delay: upper limit from Japanese Summoner logs", tooltip: "For enemy casts after which Summoners in Japanese kills on FFLogs start moving at a consistent time, that time is the longest the reaction may take (counted from the cast bar appearing), in place of the upper end of the variation. It is never allowed to eat the time needed to reach the spot.")]
+    public bool MoveDelayFromLogs = true;
+
     [PropertyDisplay("Extra distance from danger zones", tooltip: "Prefer spots at least this far from danger zones. Capped at 3 y so pathfinding still finds a spot.")]
     [PropertySlider(0f, 3f, Speed = 0.1f)]
     public float PreferredDistance = 0f;
