@@ -13,14 +13,14 @@ public sealed class EmbeddedEngine : IDisposable
 {
     private readonly RotationSolverRebornModule _rsr;
     private readonly WorldState _ws;
-    private readonly AIHints _hints = new();
+    private readonly AIHints _hints; // created in the constructor: its static setup reads the config
     private readonly BossModuleManager _bossmod;
     private readonly ZoneModuleManager _zonemod;
     private readonly AIHintsBuilder _hintsBuilder;
     private readonly MovementOverride _movementOverride;
     private readonly ActionManagerEx _amex;
     private readonly WorldStateGameSync _wsSync;
-    private readonly NavigationDecision.Context _ctx = new();
+    private readonly NavigationDecision.Context _ctx;
     private readonly PartyRolesConfig _roles;
     private TimeSpan _prevUpdateTime;
     private DateTime _nextBuild;
@@ -28,6 +28,9 @@ public sealed class EmbeddedEngine : IDisposable
 
     // party slot of the player; the rest of the party is filled in by job
     public PartyRolesConfig.Assignment PreferredRole = PartyRolesConfig.Assignment.Unassigned;
+
+    // markers on other party members (spreads, baits) do not move the spot; on unless the host turns it off
+    public bool IgnorePartyAoes { get => _hints.IgnoreAllyZones; set => _hints.IgnoreAllyZones = value; }
 
     public WPos? Destination { get; private set; } // where the movement logic wants the player right now (mechanic spot or dodge)
     public WPos? IdleSpot { get; private set; }    // where the player's slot waits between mechanics, if the fight has a table
@@ -62,25 +65,36 @@ public sealed class EmbeddedEngine : IDisposable
         _ = ActionDefinitions.Instance;
 
         var qpf = (ulong)FFXIVClientStructs.FFXIV.Client.System.Framework.Framework.Instance()->PerformanceCounterFrequency;
-        _rsr = new(dalamud);
-        _ws = new(qpf, gameVersion);
-        _bossmod = new(_ws);
-        _zonemod = new(_ws);
-        _hintsBuilder = new(_ws, _bossmod, _zonemod, _rsr);
-        _movementOverride = new(dalamud);
-        _amex = new(_ws, _hints, _movementOverride, _rsr);
-        _wsSync = new(_ws, _amex);
+        try
+        {
+            _hints = new() { IgnoreAllyZones = true };
+            _ctx = new();
+            _rsr = new(dalamud);
+            _ws = new(qpf, gameVersion);
+            _bossmod = new(_ws);
+            _zonemod = new(_ws);
+            _hintsBuilder = new(_ws, _bossmod, _zonemod, _rsr);
+            _movementOverride = new(dalamud);
+            _amex = new(_ws, _hints, _movementOverride, _rsr);
+            _wsSync = new(_ws, _amex);
+        }
+        catch
+        {
+            Dispose(); // a half-built engine must not leave hooks in the game
+            throw;
+        }
     }
 
     public void Dispose()
     {
-        _wsSync.Dispose();
-        _amex.Dispose();
-        _movementOverride.Dispose();
-        _hintsBuilder.Dispose();
+        // null checks: also called for an engine that failed half-way through its constructor
+        _wsSync?.Dispose();
+        _amex?.Dispose();
+        _movementOverride?.Dispose();
+        _hintsBuilder?.Dispose();
         (_zonemod as IDisposable)?.Dispose();
-        _bossmod.Dispose();
-        _rsr.Dispose();
+        _bossmod?.Dispose();
+        _rsr?.Dispose();
     }
 
     public void AssignRoles()
@@ -107,7 +121,11 @@ public sealed class EmbeddedEngine : IDisposable
         _hintsBuilder.Update(_hints, PartyState.PlayerSlot, false);
         IdleSpot = _hints.IdleSpot;
         var player = _ws.Party.Player();
-        if (player == null || player.IsDeadOrDestroyed || module?.StateMachine.ActiveState == null)
+        // inside a fight module: role spots, stacks, spreads and dodges. Outside one the hints only hold what the generic logic
+        // recognises as dangerous right now (casts of trash and of bosses without a module): then the nearest safe spot is the answer
+        var inFight = module?.StateMachine.ActiveState != null;
+        var dodging = !inFight && _hints.ForbiddenZones.Count != 0;
+        if (player == null || player.IsDeadOrDestroyed || !(inFight || dodging))
         {
             Destination = null;
             _nextBuild = default;
@@ -117,7 +135,8 @@ public sealed class EmbeddedEngine : IDisposable
             _nextBuild = _ws.CurrentTime.AddSeconds(0.2d);
             try
             {
-                Destination = NavigationDecision.Build(_ctx, _ws.CurrentTime, _hints, player, _ws.Client.MoveSpeed).Destination;
+                var dest = NavigationDecision.Build(_ctx, _ws.CurrentTime, _hints, player, _ws.Client.MoveSpeed).Destination;
+                Destination = dest is { } d && (d - player.Position).LengthSq() >= 1f ? dest : null; // already there: nothing to show
             }
             catch (Exception)
             {

@@ -169,6 +169,9 @@ public sealed class AIHints
     public WPos? IdleSpot;
     // forbidden zones that follow another player's live position (their spread circle, their bait, where the own bait would clip them)
     private readonly HashSet<ShapeDistance> _allyZones = new(ReferenceEqualityComparer.Instance);
+    // Set by a host that only shows a spot (not reset by Clear): zones drawn around other players are dropped altogether, so the spot
+    // stays put when the party spreads tightly inside a small safe area instead of being pushed around by the neighbours' markers.
+    public bool IgnoreAllyZones;
 
     // positioning: list of goal functions
     // AI will try to move to reach non-forbidden point with highest goal value (sum of values returned by all functions)
@@ -419,6 +422,17 @@ public sealed class AIHints
         }
     }
 
+    private void DropAllAllyZones()
+    {
+        if (_allyZones.Count == 0)
+            return;
+        for (var i = ForbiddenZones.Count - 1; i >= 0; --i)
+        {
+            if (_allyZones.Contains(ForbiddenZones[i].shapeDistance))
+                ForbiddenZones.RemoveAt(i);
+        }
+    }
+
     public void AddPredictedDamage(BitMask players, DateTime activation, PredictedDamageType type = PredictedDamageType.Raidwide) => PredictedDamage.Add(new(players, activation, type));
 
     public void AddSpecialMode(SpecialMode mode, DateTime activation, DateTime finish = default)
@@ -448,7 +462,10 @@ public sealed class AIHints
             PotentialTargets.Sort(static (b, a) => a.Priority.CompareTo(b.Priority));
         }
         HighestPotentialTargetPriority = PotentialTargets.Count > 0 ? Math.Max(0, PotentialTargets[0].Priority) : 0;
-        DropAllyZonesOverRoleSpots();
+        if (IgnoreAllyZones)
+            DropAllAllyZones();
+        else
+            DropAllyZonesOverRoleSpots();
         if (ForbiddenZones.Count > 1)
         {
             SortHelpers.SortForbiddenZonesByActivation(ForbiddenZones);
