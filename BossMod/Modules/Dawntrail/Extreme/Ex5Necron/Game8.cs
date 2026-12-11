@@ -608,6 +608,9 @@ sealed class GrandCrossGame8(BossModule module) : BossComponent(module)
 {
     private BitMask _marked;
     private bool? _towersDiagonal;
+    private int _sets;
+    private DateTime _waitUntil;
+    private readonly byte[] _home = new byte[PartyState.MaxPartySize]; // 0 not chosen yet, 1 the pair's diagonal, 2 its cardinal
 
     public override void OnEventIcon(Actor actor, uint iconID, ulong targetID)
     {
@@ -623,6 +626,7 @@ sealed class GrandCrossGame8(BossModule module) : BossComponent(module)
         {
             var compass = Ex5Game8.Compass(spell.LocXZ, Arena.Center);
             _towersDiagonal = MathF.Abs((compass % 90f) - 45f) < 20f;
+            _waitUntil = default;
         }
     }
 
@@ -630,6 +634,11 @@ sealed class GrandCrossGame8(BossModule module) : BossComponent(module)
     {
         if (spell.Action.ID == (uint)AID.Shock)
         {
+            if (_towersDiagonal != null && ++_sets == 1)
+            {
+                _waitUntil = WorldState.FutureTime(8d); // the second set appears 6.4s after the first one resolves
+                Array.Clear(_home);
+            }
             _marked = default;
             _towersDiagonal = null;
         }
@@ -645,9 +654,58 @@ sealed class GrandCrossGame8(BossModule module) : BossComponent(module)
         return Arena.Center + 7.5f * (180f - compass).Degrees().ToDirection();
     }
 
+    // Between the two tower sets nothing else places the player. Own pull 2026-12-11 22:57:59: the R1 had taken the west tower, the next
+    // two sweeping lines were predicted either side of it, and the dodge alone took it to the north, next to the melee, where its spread
+    // marker then appeared. 50 Japanese kills, 2.5s after the first towers: physical ranged SW 28 / W 20 / S 1 of 49, casters SE 28 / S 17 /
+    // E 6 of 56, melee and tanks north to east, healers south-east to west, all about 6.8 from the middle: everyone stays in their own
+    // pair's sector. The spot is whichever of the pair's two directions the player is nearer to when the first towers resolve (whoever
+    // took a tower stays by it), and it changes to the other one only when a line is about to cross it and not the other.
+    private WPos? Home(int slot, Actor actor, PartyRolesConfig.Assignment a)
+    {
+        if (!Ex5Game8.Config.GrandCrossGame8 || WorldState.CurrentTime >= _waitUntil || Ex5Game8.GrandCrossBase(a) is not { } b)
+        {
+            return null;
+        }
+        var diagonal = Arena.Center + 6.8f * (180f - b.diagonal).Degrees().ToDirection();
+        var cardinal = Arena.Center + 6.8f * (180f - b.cardinal).Degrees().ToDirection();
+        if ((uint)slot >= (uint)_home.Length)
+        {
+            return diagonal;
+        }
+        ref var choice = ref _home[slot];
+        if (choice == 0)
+        {
+            choice = (byte)((actor.Position - cardinal).LengthSq() < (actor.Position - diagonal).LengthSq() ? 2 : 1);
+        }
+        var (current, other) = choice == 2 ? (cardinal, diagonal) : (diagonal, cardinal);
+        if (Crossed(slot, actor, current) && !Crossed(slot, actor, other))
+        {
+            choice = (byte)(choice == 2 ? 1 : 2);
+            current = other;
+        }
+        return current;
+    }
+
+    private bool Crossed(int slot, Actor actor, WPos pos)
+    {
+        var lines = Module.FindComponent<GrandCrossRect>();
+        if (lines == null)
+        {
+            return false;
+        }
+        foreach (ref readonly var aoe in lines.ActiveAOEs(slot, actor))
+        {
+            if (aoe.Check(pos))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
     public override void AddAIHints(int slot, Actor actor, PartyRolesConfig.Assignment assignment, AIHints hints)
     {
-        if (Spot(slot, assignment) is WPos spot)
+        if ((Spot(slot, assignment) ?? Home(slot, actor, assignment)) is WPos spot)
         {
             hints.GoalZones.Add(AIHints.GoalProximity(spot, 30f, 20f));
         }
@@ -655,7 +713,8 @@ sealed class GrandCrossGame8(BossModule module) : BossComponent(module)
 
     public override void DrawArenaForeground(int pcSlot, Actor pc)
     {
-        if (Spot(pcSlot, Ex5Game8.Roles[Raid.Members[pcSlot].ContentId]) is WPos spot)
+        var assignment = Ex5Game8.Roles[Raid.Members[pcSlot].ContentId];
+        if ((Spot(pcSlot, assignment) ?? Home(pcSlot, pc, assignment)) is WPos spot)
         {
             Arena.ZoneCircleOutline(spot, 1f, Colors.Safe);
         }
