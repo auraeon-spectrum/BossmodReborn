@@ -98,6 +98,27 @@ public sealed class EmbeddedEngine : IDisposable
         _rsr?.Dispose();
     }
 
+    // A waiting spot is only worth showing while nothing else has a say. The tables are averages of where players stood, so in a mechanic
+    // where they step in and out (Widening / Narrowing Witch Hunt: 8.5 and 12.4 from the middle) the average sits between the two and is
+    // wrong half the time. Drop it when a mechanic has given this slot a spot of its own, and when it lies in something that goes off
+    // within the next 10 seconds.
+    private WPos? UsableIdleSpot()
+    {
+        if (_hints.IdleSpot is not { } spot || _hints.RoleSpots.Count != 0)
+        {
+            return null;
+        }
+        var soon = _ws.CurrentTime.AddSeconds(10d);
+        foreach (var (shape, activation, _) in _hints.ForbiddenZones)
+        {
+            if (activation <= soon && shape.Distance(spot) <= 0f)
+            {
+                return null;
+            }
+        }
+        return spot;
+    }
+
     public void AssignRoles()
     {
         _roles.PreferredAutoAssignedRole = PreferredRole;
@@ -120,7 +141,7 @@ public sealed class EmbeddedEngine : IDisposable
             }
         }
         _hintsBuilder.Update(_hints, PartyState.PlayerSlot, false);
-        IdleSpot = _hints.IdleSpot;
+        IdleSpot = UsableIdleSpot();
         var player = _ws.Party.Player();
         // inside a fight module: role spots, stacks, spreads and dodges. Outside one the hints only hold what the generic logic
         // recognises as dangerous right now (casts of trash and of bosses without a module): then the nearest safe spot is the answer
