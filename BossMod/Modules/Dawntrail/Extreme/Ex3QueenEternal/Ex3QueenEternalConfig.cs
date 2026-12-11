@@ -33,4 +33,7 @@ sealed class Ex3QueenEternalConfig() : ConfigNode()
 
     [PropertyDisplay("Absolute Authority: party macro (flares leave the stack, fixed pairs)", tooltip: "Flare players leave the stack toward their pair's corner (D1/MT north-west, D2/ST north-east, D3/H1 south-west, D4/H2 south-east) even when 'ignore flares' above is on, and the two-player stack afterwards is taken with that partner. Taken from the macro only: none of the 15 Japanese kills checked reached this mechanic.")]
     public bool AbsoluteAuthorityGame8 = true;
+
+    [PropertyDisplay("Coronation: Game8 spots for the terminal tethers", tooltip: "Each terminal starts on the middle of an edge and ends up between its two players. The player on its right-hand tether stays on that edge's middle, the player on its left-hand tether takes the corner clockwise from it (north > north-east, east > south-east, south > south-west, west > north-west). Also used by AI.")]
+    public bool CoronationGame8 = true;
 }
