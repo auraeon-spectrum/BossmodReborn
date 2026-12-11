@@ -46,6 +46,7 @@ sealed class M04SRangedSpots(BossModule module) : BossComponent(module)
     private readonly List<WPos> _cells = [];
     private WPos? _next;           // the spot after the current one, where the fight has already shown it
     private DateTime _towerSoon;   // Flame Slash is out, the towers are not up yet
+    private bool _exact;           // the current spot decides who takes a bait: it has to be stood on exactly
 
     public override bool KeepOnPhaseChange => true;
 
@@ -125,6 +126,7 @@ sealed class M04SRangedSpots(BossModule module) : BossComponent(module)
     private (WPos spot, float radius, bool soft, bool bait)? Spot(int slot, Actor actor, PartyRolesConfig.Assignment a)
     {
         _next = null;
+        _exact = false;
         if (!_config.RangedSpotsJP || a != PartyRolesConfig.Assignment.R1)
         {
             return null;
@@ -138,6 +140,9 @@ sealed class M04SRangedSpots(BossModule module) : BossComponent(module)
             var r = next.Shape is AOEShapeDonut ? (late ? 9.4f : 8.5f) : (late ? 14.3f : 12.4f);
             // hits 3 and 4: the melee take the near bait and the ranged the far one, on whichever of the two hits it falls (hit 3 in 5 kills, hit 4 in 7)
             var bait = late && Module.FindComponent<WideningNarrowingWitchHuntBait>() is { CurMechanic: WideningNarrowingWitchHuntBait.Mechanic.Far };
+            // the two nearest and the two farthest take the baits, so a yalm more or less changes who is hit: own recording 11 Dec, standing at 10.7
+            // instead of 12.4 on an "out" drew the near bait of hit 1 in 2 of 2 pulls where that hit was near
+            _exact = true;
             if (hunt.AOEs.Count >= 2)
             {
                 var after = hunt.AOEs[1];
@@ -404,6 +409,7 @@ sealed class M04SRangedSpots(BossModule module) : BossComponent(module)
         if (Spot(slot, actor, assignment) is { } s)
         {
             hints.NextSpot = _next;
+            hints.RoleSpotExact = _exact;
             if (s.bait)
             {
                 hints.Beacons.Add(s.spot);

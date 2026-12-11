@@ -171,6 +171,8 @@ public sealed class AIHints
     public readonly List<WPos> Beacons = [];
     // where this player's spot will be after the current one, when the mechanic has already shown it: for a host to preview, never a place to walk to yet
     public WPos? NextSpot;
+    // the role spot (and the one after it) has to be stood on exactly, not within a yalm: for a host to draw a dot instead of a ring
+    public bool RoleSpotExact;
     // forbidden zones that follow another player's live position (their spread circle, their bait, where the own bait would clip them)
     private readonly HashSet<ShapeDistance> _allyZones = new(ReferenceEqualityComparer.Instance);
     // Set by a host that only shows a spot (not reset by Clear): zones drawn around other players are dropped altogether, so the spot
@@ -258,6 +260,7 @@ public sealed class AIHints
         IdleSpot = null;
         Beacons.Clear();
         NextSpot = null;
+        RoleSpotExact = false;
         _allyZones.Clear();
         GoalZones.Clear();
         GoalZonesEnabled = true;
