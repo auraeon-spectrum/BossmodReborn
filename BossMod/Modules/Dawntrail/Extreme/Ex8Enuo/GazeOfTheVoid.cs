@@ -221,6 +221,24 @@ sealed class GazeOfTheVoidSoaks(BossModule module) : BossComponent(module)
             return;
         }
         var orbs = CollectionsMarshal.AsSpan(_orbs);
+        // the orb that is this player's by role and place right now, whether or not the debuff from the first one lets them in yet
+        // (11 Dec recording, 7 mechanics: every pair took its place in the fast set and then the same place in the slow set, 5-6.5s later)
+        var own = -1;
+        var ownCount = 0;
+        var tank = actor.Role == Role.Tank;
+        for (var i = 0; i < count; ++i)
+        {
+            ref readonly var o = ref orbs[i];
+            if (o.Imminent && o.Big == tank && Game8Allows(slot, o))
+            {
+                own = i;
+                ++ownCount;
+            }
+        }
+        if (ownCount == 1)
+        {
+            hints.Beacons.Add(orbs[own].Actor.Position);
+        }
         var soakable = 0;
         for (var i = 0; i < count; ++i)
         {

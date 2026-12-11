@@ -305,6 +305,7 @@ public class GenericTowers(BossModule module, uint aid = default, bool prioritiz
             {
                 ref var to = ref tow;
                 forbiddenInverted.Add(to.InvertedShapeDistance ?? to.Shape.InvertedDistance(to.Position, to.Rotation));
+                hints.Beacons.Add(to.Position);
                 forbiddenInvertedLayer = ArenaProjectionLayerForAI(to.ArenaProjectionLayer, to.RestrictToArenaProjectionLayer) ?? -1;
             }
         }
@@ -340,6 +341,9 @@ public class GenericTowers(BossModule module, uint aid = default, bool prioritiz
                 }
             }
         }
+        // towers this player may take: one or two are worth a beacon, more say nothing
+        var ownTowers = 0;
+        WPos ownTowerA = default, ownTowerB = default;
         if (forbiddenInverted.Count == 0)
         {
             for (var i = 0; i < len; ++i)
@@ -357,6 +361,14 @@ public class GenericTowers(BossModule module, uint aid = default, bool prioritiz
                 if (!forbiddenSlot && (numInside < max || isInside && correctAmount))
                 {
                     forbiddenInverted.Add(t.InvertedShapeDistance ?? t.Shape.InvertedDistance(t.Position, t.Rotation));
+                    if (ownTowers++ == 0)
+                    {
+                        ownTowerA = t.Position;
+                    }
+                    else
+                    {
+                        ownTowerB = t.Position;
+                    }
                     var layer = ArenaProjectionLayerForAI(t.ArenaProjectionLayer, t.RestrictToArenaProjectionLayer) ?? -1;
                     forbiddenInvertedLayer = forbiddenInvertedLayer == -2 || forbiddenInvertedLayer == layer ? layer : -1;
                 }
@@ -364,6 +376,14 @@ public class GenericTowers(BossModule module, uint aid = default, bool prioritiz
                 {
                     forbidden.Add((t.ShapeDistance ?? t.Shape.Distance(t.Position, t.Rotation), ArenaProjectionLayerForAI(t.ArenaProjectionLayer, t.RestrictToArenaProjectionLayer)));
                 }
+            }
+        }
+        if (ownTowers is 1 or 2)
+        {
+            hints.Beacons.Add(ownTowerA);
+            if (ownTowers == 2)
+            {
+                hints.Beacons.Add(ownTowerB);
             }
         }
         var fcount = forbidden.Count;

@@ -37,12 +37,75 @@ sealed class EmptyShadowTower(BossModule module) : Components.CastTowers(module,
         return mask;
     }
 
+    // Game8 macro: the four towers of a set are taken in turn clockwise from the A marker (north) - MT, ST, H1, H2 in the tank and healer
+    // set, D1, D2, D3, D4 in the other. 11 Dec recording (Bard as D3): the damage dealers stood in turns 1 to 4 in that order in 4 of 4 sets,
+    // tanks and healers in 3 of 4 (one tower left empty in the fourth). Players without a party slot keep the west/east split above.
+    private static readonly PartyRolesConfig _roles = Service.Config.Get<PartyRolesConfig>();
+
+    private static int Game8Turn(PartyRolesConfig.Assignment a) => a switch
+    {
+        PartyRolesConfig.Assignment.MT or PartyRolesConfig.Assignment.M1 => 0,
+        PartyRolesConfig.Assignment.OT or PartyRolesConfig.Assignment.M2 => 1,
+        PartyRolesConfig.Assignment.H1 or PartyRolesConfig.Assignment.R1 => 2,
+        PartyRolesConfig.Assignment.H2 or PartyRolesConfig.Assignment.R2 => 3,
+        _ => -1
+    };
+
+    private void Game8Turns()
+    {
+        if (Towers.Count != 4 || !Service.Config.Get<Ex8EnuoConfig>().Game8Assignments)
+        {
+            return;
+        }
+        var towers = CollectionsMarshal.AsSpan(Towers);
+        var center = Arena.Center;
+        Span<float> angle = stackalloc float[4]; // compass angle, clockwise from north
+        for (var i = 0; i < 4; ++i)
+        {
+            var d = towers[i].Position - center;
+            var a = MathF.Atan2(d.X, -d.Z);
+            angle[i] = a < 0f ? a + MathF.Tau : a;
+        }
+        for (var i = 0; i < 4; ++i)
+        {
+            var turn = 0;
+            for (var j = 0; j < 4; ++j)
+            {
+                if (j != i && angle[j] < angle[i])
+                {
+                    ++turn;
+                }
+            }
+            var side = Game8Side(towers[i].Position);
+            var mask = badsoakers;
+            foreach (var (slot, member) in Raid.WithSlot(true, true, true))
+            {
+                var want = Game8Turn(_roles[Raid.Members[slot].ContentId]);
+                if (want >= 0 ? want != turn : side[slot])
+                {
+                    mask.Set(slot);
+                }
+            }
+            towers[i].ForbiddenSoakers = mask;
+        }
+    }
+
     public override void OnEventIcon(Actor actor, uint iconID, ulong targetID)
     {
         if (iconID == (uint)IconID.VoidTurbulanceCone)
         {
             var slot = Raid.FindSlot(targetID);
             badsoakers.Set(slot);
+            // the marks and the towers come in the same moment: a mark that arrives second still has to reach the towers
+            if (slot >= 0)
+            {
+                var towers = CollectionsMarshal.AsSpan(Towers);
+                for (var i = 0; i < towers.Length; ++i)
+                {
+                    towers[i].ForbiddenSoakers.Set(slot);
+                }
+                Game8Turns();
+            }
         }
     }
     public override void OnEventCast(Actor caster, ActorCastEvent spell)
@@ -57,6 +120,7 @@ sealed class EmptyShadowTower(BossModule module) : Components.CastTowers(module,
         if (spell.Action.ID == WatchedAction)
         {
             Towers.Add(new(spell.LocXZ, Radius, MinSoakers, MaxSoakers, activation: Module.CastFinishAt(spell), actorID: caster.InstanceID, forbiddenSoakers: badsoakers | Game8Side(spell.LocXZ)));
+            Game8Turns();
         }
     }
 }

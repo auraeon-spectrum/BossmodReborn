@@ -33,6 +33,7 @@ public sealed class EmbeddedEngine : IDisposable
     public bool IgnorePartyAoes { get => _hints.IgnoreAllyZones; set => _hints.IgnoreAllyZones = value; }
 
     public WPos? Destination { get; private set; } // where the movement logic wants the player right now (mechanic spot or dodge)
+    public IReadOnlyList<WPos> Beacons => _hints.Beacons; // the tower or orb that is the player's own right now, for a host to mark
     public WPos? IdleSpot { get; private set; }    // where the player's slot waits between mechanics, if the fight has a table
     public string? ActiveModule => _bossmod.ActiveModule?.GetType().Name;
     public string? ActiveState => _bossmod.ActiveModule?.StateMachine.ActiveState?.Name;
