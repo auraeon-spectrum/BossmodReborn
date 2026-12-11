@@ -164,6 +164,25 @@ sealed class LightningCage(BossModule module) : Components.GenericAOEs(module, (
         }
     }
 
+    // the cells this slot may stand in for the next explosions (one: the shared safe cell; two: the pair of its count), and the shared safe cell
+    public bool CellsFor(int slot, List<WPos> cells, out WPos wait)
+    {
+        cells.Clear();
+        wait = default;
+        var pattern = Array.FindIndex(_patterns, p => p.pattern == _aoePattern);
+        if (pattern < 0)
+        {
+            return false;
+        }
+        wait = CellCenter(_patterns[pattern].safe);
+        var own = SafeCells(slot);
+        for (var i = 0; i < own.Count; ++i)
+        {
+            cells.Add(CellCenter(own[i]));
+        }
+        return cells.Count != 0;
+    }
+
     private List<int> SafeCells(int slot)
     {
         var pattern = Array.FindIndex(_patterns, p => p.pattern == _aoePattern);

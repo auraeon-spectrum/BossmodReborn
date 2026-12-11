@@ -23,7 +23,17 @@ public sealed class M04SWickedThunderConfig : ConfigNode
 //   Midnight Sabbath pairs           (90.5, 174.3) with cannons on the cardinals 8/8, (100, 178) with cannons on the diagonals 4/4,
 //                                    (100, 177.6) with donuts on the cardinals 3/3; donuts on the diagonals: no kill, taken as (90.5, 174.3)
 //   Midnight Sabbath spread          cannons cardinal (94.1, 177.6), cannons diagonal (95.4, 178), donuts cardinal (97, 178), donuts diagonal (93, 176.9)
-// Not here: Electrope Edge, Lightning Cage, Ion Cluster, Sunrise Sabbath, Sword Quiver (positions there follow the pattern of the pull).
+//   Sunrise Sabbath                  own cannon: the east one, then the north one 6/6; stand 2.6 towards the middle line and 1.6 towards the wall with towers
+//                                    east and west (5 kills), 1.4 outwards and 2.6 towards the middle with towers north and south (1 kill); tower: east or north 5/5
+// Phase 1, pattern mechanics:
+//   Electrope Edge 1                 one quarter of the arena is safe and the spots turn with it. In the north-west quarter: pairs (95.2, 84.2) with a healer 8/8,
+//                                    spread (99, 81.2) 7/7; each quarter turn clockwise turns the spot with it
+//   Lightning Cage                   not exploding: the shared safe cell (stock). Exploding: of the two cells of the own count, the right one seen from the
+//                                    shared cell into the arena 15/15 (three: 9, two: 6)
+//   spread between the cage sets     north edge of the safe half: (90, 83) west 5 kills, (110, 83) east 2 kills (111.8 and 117.1 there). Pairs: no rule found
+//   Ion Cluster                      at the beams 6.2 north or south of the boss in the beam that is safe for the own charge; then by debuff, from the boss:
+//                                    Roundhouse 3 towards the middle and 2.1 along, Spinning 2.9 and 2.5, Collider 5.4 along, Remote / Proximate 4.5 along (45 samples)
+// Not here: Sword Quiver (2 of the 15 kills reach it), pairs between the cage sets.
 sealed class M04SRangedSpots(BossModule module) : BossComponent(module)
 {
     private static readonly M04SWickedThunderConfig _config = Service.Config.Get<M04SWickedThunderConfig>();
@@ -33,6 +43,7 @@ sealed class M04SRangedSpots(BossModule module) : BossComponent(module)
     private int _blazeHits;
     private DateTime _mustardUntil;
     private WPos? _nearFarSpot;
+    private readonly List<WPos> _cells = [];
 
     public override bool KeepOnPhaseChange => true;
 
@@ -73,17 +84,19 @@ sealed class M04SRangedSpots(BossModule module) : BossComponent(module)
         }
     }
 
-    private static WPos Safe(ReadOnlySpan<Components.GenericAOEs.AOEInstance> aoes, WPos first, WPos second)
+    private static bool In(ReadOnlySpan<Components.GenericAOEs.AOEInstance> aoes, WPos p)
     {
         for (var i = 0; i < aoes.Length; ++i)
         {
-            if (aoes[i].Check(first))
+            if (aoes[i].Check(p))
             {
-                return second;
+                return true;
             }
         }
-        return first;
+        return false;
     }
+
+    private static WPos Safe(ReadOnlySpan<Components.GenericAOEs.AOEInstance> aoes, WPos first, WPos second) => In(aoes, first) ? second : first;
 
     // soft: a place to lean towards while something else (the exaflares) decides where it is safe
     // bait: it is this player's turn to take a bait there (a host marks the spot)
@@ -133,6 +146,86 @@ sealed class M04SRangedSpots(BossModule module) : BossComponent(module)
             return (nf, 1.5f, false, !resolve!.ForbidBait[slot]);
         }
 
+        if (Module.FindComponent<LightningCage>() is { Active: true } cage && cage.CellsFor(slot, _cells, out var wait))
+        {
+            var cell = _cells[0];
+            if (_cells.Count > 1)
+            {
+                // the two cells of a count lie left and right of the line from the shared cell into the arena: the ranged takes the right one
+                var into = new WPos(100f, 100f) - wait;
+                var right = new WDir(-into.Z, into.X);
+                var one = _cells[0] - wait;
+                var two = _cells[1] - wait;
+                cell = one.X * right.X + one.Z * right.Z >= two.X * right.X + two.Z * right.Z ? _cells[0] : _cells[1];
+            }
+            return (cell, 2f, false, false);
+        }
+
+        if (Module.FindComponent<ElectropeEdgeStar>() is { } star && Module.FindComponent<ElectropeEdgeSidewiseSpark>() is { } spark)
+        {
+            var cleave = spark.ActiveAOEs(slot, actor);
+            var pairs = star.Stacks.Count != 0;
+            if (cleave.Length != 0 && (pairs || star.Spreads.Count != 0))
+            {
+                var c = new WPos(100f, 100f);
+                if (Module.FindComponent<LightningCage>() == null)
+                {
+                    // Electrope Edge 1: one quarter of the arena is left; the spots turn with it
+                    var mines = Module.FindComponent<ElectropeEdgeSpark2>() is { } big ? big.ActiveAOEs(slot, actor) : default;
+                    if (mines.Length != 0)
+                    {
+                        var probe = new WDir(-7f, -7f);
+                        var own = pairs ? new WDir(-4.8f, -15.8f) : new WDir(-1f, -18.8f);
+                        for (var quarter = 0; quarter < 4; ++quarter)
+                        {
+                            if (!In(cleave, c + probe) && !In(mines, c + probe))
+                            {
+                                return (c + own, 1.5f, false, false);
+                            }
+                            probe = new(-probe.Z, probe.X);
+                            own = new(-own.Z, own.X);
+                        }
+                    }
+                }
+                else if (!pairs)
+                {
+                    // between the two cage sets: half the arena is left
+                    return (In(cleave, new(90f, 100f)) ? new WPos(110f, 83f) : new WPos(90f, 83f), 1.5f, false, false);
+                }
+            }
+        }
+
+        if (Module.FindComponent<ElectronStream>() is { } stream)
+        {
+            var beams = stream.ActiveAOEs(slot, actor);
+            if (beams.Length == 2)
+            {
+                // stand in the beam that is not dangerous for the own charge
+                var boss = Module.PrimaryActor.Position;
+                var north = boss + new WDir(0f, -6.2f);
+                var bad = false;
+                for (var i = 0; i < beams.Length; ++i)
+                {
+                    bad |= beams[i].Risky && beams[i].Check(north);
+                }
+                return (bad ? boss + new WDir(0f, 6.2f) : north, 1.5f, false, false);
+            }
+        }
+        if (Module.FindComponent<ElectronStreamCurrent>() is { } current && current.StatusOf(slot) is var debuff && debuff != 0u)
+        {
+            var boss = Module.PrimaryActor.Position;
+            var inward = boss.X < 100f ? 1f : -1f;
+            var half = actor.Position.Z < boss.Z ? -1f : 1f;
+            var off = debuff switch
+            {
+                (uint)SID.RoundhouseConductor => new WDir(3f * inward, 2.1f * half),
+                (uint)SID.SpinningConductor => new WDir(2.9f * inward, 2.5f * half),
+                (uint)SID.ColliderConductor => new WDir(0f, 5.4f * half),
+                _ => new WDir(0f, 4.5f * half)
+            };
+            return (boss + off, 1f, false, false);
+        }
+
         if (Module.FindComponent<FulminousField>() is { Active: true } field)
         {
             var set = field.NumCasts / 8;
@@ -158,6 +251,26 @@ sealed class M04SRangedSpots(BossModule module) : BossComponent(module)
             return (new WPos(85f, 165.3f), 1.5f, false, false);
         }
 
+        if (Module.FindComponent<SunriseSabbathElectronStream>() is { Cannons.Count: > 0 } cannons && !cannons.ForbiddenPlayers[slot] && Module.FindComponent<SunriseSabbath>() is { } sunrise)
+        {
+            // which two cannons are this player's is the stock module's call (same sign as its own mark); of the two, the ranged took the east one, then the north one (6/6)
+            Actor? own = null;
+            foreach (var (cannon, positron) in cannons.Cannons)
+            {
+                if (positron == sunrise.Positron[slot] && (own == null || cannon.Position.X > own.Position.X + 1f || MathF.Abs(cannon.Position.X - own.Position.X) <= 1f && cannon.Position.Z < own.Position.Z))
+                {
+                    own = cannon;
+                }
+            }
+            if (own != null)
+            {
+                var sx = own.Position.X > 100f ? 1f : -1f;
+                var sz = own.Position.Z > 165f ? 1f : -1f;
+                var eastWest = Module.FindComponent<SunriseSabbathSoaringSoulpress>() is not { Towers.Count: > 0 } press || MathF.Abs(press.Towers[0].Position.X - 100f) > 5f;
+                return (own.Position + (eastWest ? new WDir(-2.6f * sx, 1.6f * sz) : new WDir(1.4f * sx, -2.6f * sz)), 1.2f, false, true);
+            }
+        }
+
         if (Module.FindComponent<MidnightSabbath>() is { AOEs.Count: > 0 } sabbath && Module.FindComponent<ConcentratedScatteredBurst>() is { } bursts)
         {
             var clone = sabbath.AOEs[0];
@@ -175,10 +288,17 @@ sealed class M04SRangedSpots(BossModule module) : BossComponent(module)
         return null;
     }
 
-    // Raining Swords: the ranged's tower is the south-west one; closing the other seven to that slot leaves the tower logic one answer
+    // Towers: closing the others to the ranged's slot leaves the tower logic one answer (and a host one beacon).
+    // Raining Swords: the south-west tower. Sunrise Sabbath: of the two towers open to the slot, the east one, or the north one (5/5).
     public override void Update()
     {
-        if (!_config.RangedSpotsJP || Module.FindComponent<RainingSwords>() is not { Towers.Count: > 0 } swords)
+        if (!_config.RangedSpotsJP)
+        {
+            return;
+        }
+        var swords = Module.FindComponent<RainingSwords>();
+        var press = Module.FindComponent<SunriseSabbathSoaringSoulpress>();
+        if (swords == null && press == null)
         {
             return;
         }
@@ -194,22 +314,30 @@ sealed class M04SRangedSpots(BossModule module) : BossComponent(module)
         {
             return;
         }
-        var towers = CollectionsMarshal.AsSpan(swords.Towers);
-        var own = new WPos(85f, 176f);
-        var found = false;
-        for (var i = 0; i < towers.Length; ++i)
+        if (swords != null && swords.Towers.Count != 0)
         {
-            found |= (towers[i].Position - own).LengthSq() < 9f;
-        }
-        if (!found)
-        {
-            return;
-        }
-        for (var i = 0; i < towers.Length; ++i)
-        {
-            if ((towers[i].Position - own).LengthSq() >= 9f)
+            var towers = CollectionsMarshal.AsSpan(swords.Towers);
+            var own = new WPos(85f, 176f);
+            var found = false;
+            for (var i = 0; i < towers.Length; ++i)
             {
-                towers[i].ForbiddenSoakers.Set(slot);
+                found |= (towers[i].Position - own).LengthSq() < 9f;
+            }
+            for (var i = 0; found && i < towers.Length; ++i)
+            {
+                if ((towers[i].Position - own).LengthSq() >= 9f)
+                {
+                    towers[i].ForbiddenSoakers.Set(slot);
+                }
+            }
+        }
+        if (press != null && press.Towers.Count == 2)
+        {
+            var towers = CollectionsMarshal.AsSpan(press.Towers);
+            if (!towers[0].ForbiddenSoakers[slot] && !towers[1].ForbiddenSoakers[slot])
+            {
+                var first = towers[0].Position.X > towers[1].Position.X + 1f || MathF.Abs(towers[0].Position.X - towers[1].Position.X) <= 1f && towers[0].Position.Z < towers[1].Position.Z;
+                towers[first ? 1 : 0].ForbiddenSoakers.Set(slot);
             }
         }
     }

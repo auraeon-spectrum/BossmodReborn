@@ -142,6 +142,7 @@ sealed class ElectronStreamCurrent(BossModule module) : Components.GenericAOEs(m
 {
     private readonly List<AOEInstance> _aoesBuffer = []; // reused every call to avoid per-frame allocations
     private readonly uint[] _status = new uint[PartyState.MaxPartySize];
+    public uint StatusOf(int slot) => (uint)slot < (uint)_status.Length ? _status[slot] : 0u;
     private DateTime _activation;
 
     private readonly AOEShapeCircle _shapeCircle = new(2f);
