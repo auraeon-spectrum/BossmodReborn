@@ -4,7 +4,7 @@ sealed class Ex6GuardianArkveldStates : StateMachineBuilder
 {
     public Ex6GuardianArkveldStates(BossModule module) : base(module)
     {
-        DeathPhase(default, SinglePhase).ActivateOnEnter<Ex6IdleSpotsJP>();
+        DeathPhase(default, SinglePhase).ActivateOnEnter<Ex6IdleSpotsJP>().ActivateOnEnter<Ex6RangedSpotsJP>();
     }
 
     private void SinglePhase(uint id)
