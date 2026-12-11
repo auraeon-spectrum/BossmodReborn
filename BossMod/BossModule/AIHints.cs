@@ -169,6 +169,8 @@ public sealed class AIHints
     public WPos? IdleSpot;
     // what this player has to find on a busy screen (the tower or orb that is theirs): for a host to mark, never a place to walk to
     public readonly List<WPos> Beacons = [];
+    // where this player's spot will be after the current one, when the mechanic has already shown it: for a host to preview, never a place to walk to yet
+    public WPos? NextSpot;
     // forbidden zones that follow another player's live position (their spread circle, their bait, where the own bait would clip them)
     private readonly HashSet<ShapeDistance> _allyZones = new(ReferenceEqualityComparer.Instance);
     // Set by a host that only shows a spot (not reset by Clear): zones drawn around other players are dropped altogether, so the spot
@@ -255,6 +257,7 @@ public sealed class AIHints
         RoleSpots.Clear();
         IdleSpot = null;
         Beacons.Clear();
+        NextSpot = null;
         _allyZones.Clear();
         GoalZones.Clear();
         GoalZonesEnabled = true;

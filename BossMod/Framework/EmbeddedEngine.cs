@@ -34,6 +34,7 @@ public sealed class EmbeddedEngine : IDisposable
 
     public WPos? Destination { get; private set; } // where the movement logic wants the player right now (mechanic spot or dodge)
     public IReadOnlyList<WPos> Beacons => _hints.Beacons; // the tower or orb that is the player's own right now, for a host to mark
+    public WPos? NextSpot { get; private set; }    // the spot that follows the current one, once the fight has shown it
     public WPos? IdleSpot { get; private set; }    // where the player's slot waits between mechanics, if the fight has a table
     public string? ActiveModule => _bossmod.ActiveModule?.GetType().Name;
     public string? ActiveState => _bossmod.ActiveModule?.StateMachine.ActiveState?.Name;
@@ -142,6 +143,7 @@ public sealed class EmbeddedEngine : IDisposable
         }
         _hintsBuilder.Update(_hints, PartyState.PlayerSlot, false);
         IdleSpot = UsableIdleSpot();
+        NextSpot = _hints.NextSpot;
         var player = _ws.Party.Player();
         // inside a fight module: role spots, stacks, spreads and dodges. Outside one the hints only hold what the generic logic
         // recognises as dangerous right now (casts of trash and of bosses without a module): then the nearest safe spot is the answer

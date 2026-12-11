@@ -44,6 +44,8 @@ sealed class M04SRangedSpots(BossModule module) : BossComponent(module)
     private DateTime _mustardUntil;
     private WPos? _nearFarSpot;
     private readonly List<WPos> _cells = [];
+    private WPos? _next;           // the spot after the current one, where the fight has already shown it
+    private DateTime _towerSoon;   // Flame Slash is out, the towers are not up yet
 
     public override bool KeepOnPhaseChange => true;
 
@@ -60,6 +62,12 @@ sealed class M04SRangedSpots(BossModule module) : BossComponent(module)
                 break;
             case (uint)AID.MustardBomb:
                 _mustardUntil = Module.CastFinishAt(spell, 3d);
+                break;
+            case (uint)AID.FlameSlashAOE:
+                _towerSoon = Module.CastFinishAt(spell, 8d);
+                break;
+            case (uint)AID.RainingSwordsAOE:
+                _towerSoon = default; // the tower logic takes over
                 break;
         }
     }
@@ -98,10 +106,25 @@ sealed class M04SRangedSpots(BossModule module) : BossComponent(module)
 
     private static WPos Safe(ReadOnlySpan<Components.GenericAOEs.AOEInstance> aoes, WPos first, WPos second) => In(aoes, first) ? second : first;
 
+    private static bool Cardinal(WPos p) => MathF.Abs(p.X - 100f) < 3f || MathF.Abs(p.Z - 165f) < 3f;
+
+    private static WPos MidnightPairs(Components.GenericAOEs.AOEInstance clone)
+    {
+        var donut = clone.Shape is AOEShapeDonut;
+        return Cardinal(clone.Origin) == donut ? new(100f, donut ? 177.6f : 178f) : new(90.5f, 174.3f);
+    }
+
+    private static WPos MidnightSpread(Components.GenericAOEs.AOEInstance clone)
+    {
+        var cardinal = Cardinal(clone.Origin);
+        return clone.Shape is AOEShapeDonut ? (cardinal ? new(97f, 178f) : new(93f, 176.9f)) : (cardinal ? new(94.1f, 177.6f) : new(95.4f, 178f));
+    }
+
     // soft: a place to lean towards while something else (the exaflares) decides where it is safe
     // bait: it is this player's turn to take a bait there (a host marks the spot)
     private (WPos spot, float radius, bool soft, bool bait)? Spot(int slot, Actor actor, PartyRolesConfig.Assignment a)
     {
+        _next = null;
         if (!_config.RangedSpotsJP || a != PartyRolesConfig.Assignment.R1)
         {
             return null;
@@ -115,6 +138,12 @@ sealed class M04SRangedSpots(BossModule module) : BossComponent(module)
             var r = next.Shape is AOEShapeDonut ? (late ? 9.4f : 8.5f) : (late ? 14.3f : 12.4f);
             // hits 3 and 4: the melee take the near bait and the ranged the far one, on whichever of the two hits it falls (hit 3 in 5 kills, hit 4 in 7)
             var bait = late && Module.FindComponent<WideningNarrowingWitchHuntBait>() is { CurMechanic: WideningNarrowingWitchHuntBait.Mechanic.Far };
+            if (hunt.AOEs.Count >= 2)
+            {
+                var after = hunt.AOEs[1];
+                var lateAfter = hunt.AOEs.Count <= 3;
+                _next = after.Origin + (after.Shape is AOEShapeDonut ? (lateAfter ? 9.4f : 8.5f) : (lateAfter ? 14.3f : 12.4f)) * new WDir(-0.70711f, -0.70711f);
+            }
             return (next.Origin + r * new WDir(-0.70711f, -0.70711f), 1f, false, bait);
         }
 
@@ -239,7 +268,23 @@ sealed class M04SRangedSpots(BossModule module) : BossComponent(module)
                 _ => Module.FindComponent<ForkedFissures>() is { } fissures && fissures.PlayerRoles[slot] == Components.GenericWildCharge.PlayerRole.TargetNotFirst ? 12f : 7.2f
             };
             var c = new WPos(100f, 100f);
-            return (Safe(field.ActiveAOEs(slot, actor), c + r * new WDir(0.70711f, 0.70711f), c + r * new WDir(0.38268f, 0.92388f)), 1.5f, false, false);
+            var se = new WDir(0.70711f, 0.70711f);
+            var sse = new WDir(0.38268f, 0.92388f);
+            var onSe = !In(field.ActiveAOEs(slot, actor), c + r * se);
+            if (set is < 4 or 5)
+            {
+                // the cones turn by half a lane each time, so the lane after this one is the other one
+                var rAfter = set switch
+                {
+                    0 => 12.4f,
+                    1 => 13.5f,
+                    2 => 14.8f,
+                    3 => 15.3f,
+                    _ => r
+                };
+                _next = c + rAfter * (onSe ? sse : se);
+            }
+            return (c + r * (onSe ? se : sse), 1.5f, false, false);
         }
 
         if (now < _blazeUntil)
@@ -249,6 +294,10 @@ sealed class M04SRangedSpots(BossModule module) : BossComponent(module)
         if (now < _mustardUntil)
         {
             return (new WPos(85f, 165.3f), 1.5f, false, false);
+        }
+        if (now < _towerSoon)
+        {
+            return (new WPos(85f, 176f), 2f, true, false); // where the ranged's tower will stand
         }
 
         if (Module.FindComponent<SunriseSabbathElectronStream>() is { Cannons.Count: > 0 } cannons && !cannons.ForbiddenPlayers[slot] && Module.FindComponent<SunriseSabbath>() is { } sunrise)
@@ -273,16 +322,24 @@ sealed class M04SRangedSpots(BossModule module) : BossComponent(module)
 
         if (Module.FindComponent<MidnightSabbath>() is { AOEs.Count: > 0 } sabbath && Module.FindComponent<ConcentratedScatteredBurst>() is { } bursts)
         {
+            // both sets of clones stand from the start, so the second spot is known while the first is still to come
             var clone = sabbath.AOEs[0];
-            var donut = clone.Shape is AOEShapeDonut;
-            var cardinal = MathF.Abs(clone.Origin.X - 100f) < 3f || MathF.Abs(clone.Origin.Z - 165f) < 3f;
+            var second = sabbath.AOEs.Count > 4;
             if (bursts.Stacks.Count != 0)
             {
-                return (cardinal == donut ? new WPos(100f, donut ? 177.6f : 178f) : new WPos(90.5f, 174.3f), 1.5f, false, false);
+                if (second && bursts.NumFinishedSpreads == 0)
+                {
+                    _next = MidnightSpread(sabbath.AOEs[4]);
+                }
+                return (MidnightPairs(clone), 1.5f, false, false);
             }
             if (bursts.Spreads.Count != 0)
             {
-                return (donut ? (cardinal ? new WPos(97f, 178f) : new WPos(93f, 176.9f)) : (cardinal ? new WPos(94.1f, 177.6f) : new WPos(95.4f, 178f)), 1.5f, false, false);
+                if (second && bursts.NumFinishedStacks == 0)
+                {
+                    _next = MidnightPairs(sabbath.AOEs[4]);
+                }
+                return (MidnightSpread(clone), 1.5f, false, false);
             }
         }
         return null;
@@ -346,6 +403,7 @@ sealed class M04SRangedSpots(BossModule module) : BossComponent(module)
     {
         if (Spot(slot, actor, assignment) is { } s)
         {
+            hints.NextSpot = _next;
             if (s.bait)
             {
                 hints.Beacons.Add(s.spot);
