@@ -4,7 +4,7 @@ sealed class Ex3EndsingerStates : StateMachineBuilder
 {
     public Ex3EndsingerStates(BossModule module) : base(module)
     {
-        DeathPhase(0u, SinglePhase);
+        DeathPhase(0u, SinglePhase).ActivateOnEnter<EndsingerGame8>();
     }
 
     private void SinglePhase(uint id)

@@ -5,10 +5,10 @@ sealed class Ex2HydaelynStates : StateMachineBuilder
     public Ex2HydaelynStates(BossModule module) : base(module)
     {
         SimplePhase(0u, Phase1, "P1")
-            .ActivateOnEnter<WeaponTracker>()
+            .ActivateOnEnter<WeaponTracker>().ActivateOnEnter<CrystallizeGame8>()
             .Raw.Update = () => Module.Enemies((uint)OID.CrystalOfLight).Count != 0;
         DeathPhase(1u, Phase2)
-            .ActivateOnEnter<WeaponTracker>();
+            .ActivateOnEnter<WeaponTracker>().ActivateOnEnter<CrystallizeGame8>();
     }
 
     private void Phase1(uint id)

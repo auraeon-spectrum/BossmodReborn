@@ -5,6 +5,9 @@ sealed class DespairUnforgotten(BossModule module) : BossComponent(module)
     private enum State { None, Donut, Spread, Flare, Stack }
 
     public bool Done;
+
+    // what this slot resolves next (0 nothing, 1 donut, 2 big circle, 3 flare, 4 stack) and which of its four resolves that is
+    public (int kind, int index) Next(int slot) => (uint)slot >= PartyState.MaxPartySize || _doneCasts[slot] > 3 ? (0, 4) : ((int)_states[slot * 4 + _doneCasts[slot]], _doneCasts[slot]);
     private readonly State[] _states = new State[PartyState.MaxPartySize * 4];
     private readonly int[] _doneCasts = new int[PartyState.MaxPartySize];
 
