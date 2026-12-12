@@ -7,7 +7,7 @@ sealed class TEAStates : StateMachineBuilder
     public TEAStates(TEA module) : base(module)
     {
         _module = module;
-        SimplePhase(0u, Phase1LivingLiquid, "P1: Living Liquid").ActivateOnEnter<TEAIdleSpotsJP>()
+        SimplePhase(0u, Phase1LivingLiquid, "P1: Living Liquid").ActivateOnEnter<TEAIdleSpotsJP>().ActivateOnEnter<TEARangedSpotsJP>()
             .ActivateOnEnter<P1HandOfPain>()
             .Raw.Update = () => Module.PrimaryActor.IsDeadOrDestroyed; // phase 1 ends either with wipe (everything destroyed) or success (boss dies, then is destroyed few seconds into next phase)
         SimplePhase(1u, Phase2BruteJusticeCruiseChaser, "P2: BJ+CC")

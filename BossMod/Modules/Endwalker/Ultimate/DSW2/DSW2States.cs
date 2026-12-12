@@ -9,7 +9,7 @@ sealed class DSW2States : StateMachineBuilder
     public DSW2States(DSW2 module) : base(module)
     {
         _module = module;
-        SimplePhase(1u, Phase2Thordan, "P2: Thordan").ActivateOnEnter<DSW2IdleSpotsJP>() // TODO: auto-attack cleave component
+        SimplePhase(1u, Phase2Thordan, "P2: Thordan").ActivateOnEnter<DSW2IdleSpotsJP>().ActivateOnEnter<DSW2RangedSpotsJP>() // TODO: auto-attack cleave component
             .Raw.Update = () => Module.PrimaryActor.IsDead;
         SimplePhase(2u, Phase3Nidhogg, "P3: Nidhogg") // TODO: auto-attack cleave component
             .OnEnter(() => Module.Arena.Bounds = new ArenaBoundsSquare(22f))

@@ -7,7 +7,7 @@ sealed class DSW1States : StateMachineBuilder
     public DSW1States(DSW1 module) : base(module)
     {
         _module = module;
-        SimplePhase(0, MainPhase, "Main").ActivateOnEnter<DSW1IdleSpotsJP>()
+        SimplePhase(0, MainPhase, "Main").ActivateOnEnter<DSW1IdleSpotsJP>().ActivateOnEnter<DSW1RangedSpotsJP>()
             .Raw.Update = () => ActorKilled(_module.SerAdelphel()) && ActorKilled(_module.SerGrinnaux());
         SimplePhase(1, PureHeartPhase, "Pure Heart")
             .Raw.Update = () => ActorKilled(_module.SerCharibert());

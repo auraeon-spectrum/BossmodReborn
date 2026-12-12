@@ -9,7 +9,7 @@ sealed class TOPStates : StateMachineBuilder
     public TOPStates(TOP module) : base(module)
     {
         _module = module;
-        SimplePhase(0u, Phase1, "P1: Beetle").ActivateOnEnter<TOPIdleSpotsJP>()
+        SimplePhase(0u, Phase1, "P1: Beetle").ActivateOnEnter<TOPIdleSpotsJP>().ActivateOnEnter<TOPRangedSpotsJP>()
             .Raw.Update = () => Module.PrimaryActor.IsDestroyed || !Module.PrimaryActor.IsTargetable;
         SimplePhase(1u, Phase2, "P2: M/F")
             .SetHint(StateMachine.PhaseHint.StartWithDowntime)
