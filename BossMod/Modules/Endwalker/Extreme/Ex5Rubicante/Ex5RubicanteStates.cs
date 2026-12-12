@@ -4,9 +4,9 @@ sealed class Ex5RubicanteStates : StateMachineBuilder
 {
     public Ex5RubicanteStates(BossModule module) : base(module)
     {
-        SimplePhase(0u, Phase1, "Start + adds")
+        SimplePhase(0u, Phase1, "Start + adds").ActivateOnEnter<RubicanteGame8>()
             .Raw.Update = () => Module.PrimaryActor.IsDeadOrDestroyed || (Module.PrimaryActor.CastInfo?.Action.ID ?? 0u) == (uint)AID.BlazingRapture;
-        DeathPhase(1u, Phase2);
+        DeathPhase(1u, Phase2).ActivateOnEnter<RubicanteGame8>();
     }
 
     private void Phase1(uint id)

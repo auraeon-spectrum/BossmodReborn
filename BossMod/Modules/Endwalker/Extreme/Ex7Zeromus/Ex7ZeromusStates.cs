@@ -4,9 +4,9 @@ sealed class Ex7ZeromusStates : StateMachineBuilder
 {
     public Ex7ZeromusStates(BossModule module) : base(module)
     {
-        SimplePhase(0u, Phase1, "P1")
+        SimplePhase(0u, Phase1, "P1").ActivateOnEnter<ZeromusGame8>()
             .Raw.Update = () => Module.PrimaryActor.IsDeadOrDestroyed || Module.PrimaryActor.HPMP.CurHP <= 1u || (Module.PrimaryActor.CastInfo?.Action.ID ?? 0u) == (uint)AID.RendTheRift;
-        DeathPhase(1u, Phase2) // starts at around 25%, after current mechanic is resolved
+        DeathPhase(1u, Phase2).ActivateOnEnter<ZeromusGame8>() // starts at around 25%, after current mechanic is resolved
             .Raw.Update = () => Module.PrimaryActor.IsDeadOrDestroyed || Module.PrimaryActor.HPMP.CurHP <= 1u || (Module.PrimaryActor.CastInfo?.Action.ID ?? 0u) == (uint)AID.Enrage;
         DeathPhase(2u, EnrageP2); // starts at around 660s after current mechanic is resolved
     }

@@ -4,7 +4,7 @@ sealed class Ex4BarbaricciaStates : StateMachineBuilder
 {
     public Ex4BarbaricciaStates(BossModule module) : base(module)
     {
-        DeathPhase(0u, SinglePhase)
+        DeathPhase(0u, SinglePhase).ActivateOnEnter<BarbaricciaGame8>()
             .ActivateOnEnter<StiffBreeze>(); // note: while it is really only active during two mechanics, it lingers for quite some time, so it's simpler to keep it always active
     }
 

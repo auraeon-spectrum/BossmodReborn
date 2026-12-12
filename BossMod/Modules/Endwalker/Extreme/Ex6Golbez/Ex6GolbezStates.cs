@@ -4,7 +4,7 @@ sealed class Ex6GolbezStates : StateMachineBuilder
 {
     public Ex6GolbezStates(BossModule module) : base(module)
     {
-        DeathPhase(0u, SinglePhase);
+        DeathPhase(0u, SinglePhase).ActivateOnEnter<GolbezGame8>();
     }
 
     private void SinglePhase(uint id)
